@@ -89,11 +89,11 @@ data class ProSubscription(
 data class Wallet(
     val prices: List<Price> = Products.DEFAULT_PRICES,
     val credits: Credits = Credits(),
-    /** QRuns I can host free a month; null = unlimited. */
+    /** QRuns an approved host posts free a month; null = unlimited. */
     @SerialName("free_qruns") val freeQruns: Int? = 1,
     @SerialName("qruns_hosted_free") val qrunsHostedFree: Int = 0,
-    /** An admin made me a QRun host: no limit, nothing to pay. */
-    @SerialName("unlimited_host") val unlimitedHost: Boolean = false,
+    /** Pro and made a QRun host by an admin: may host at all. */
+    @SerialName("can_host") val canHost: Boolean = false,
     @SerialName("pro_source") val proSource: String? = null,
     val subscription: ProSubscription? = null,
 ) {
@@ -101,7 +101,7 @@ data class Wallet(
         ?: Products.DEFAULT_PRICES.first { it.product == product }
 
     /** Free QRuns left this month; null = unlimited. */
-    val freeQrunsLeft: Int? get() = if (unlimitedHost) null else freeQruns?.let { (it - qrunsHostedFree).coerceAtLeast(0) }
+    val freeQrunsLeft: Int? get() = freeQruns?.let { (it - qrunsHostedFree).coerceAtLeast(0) }
 
     /** Can I post a QRun right now without paying? */
     val canHostFree get() = freeQrunsLeft != 0 || credits.qrunHosting > 0

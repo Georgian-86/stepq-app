@@ -13,6 +13,6 @@ class HostingNoteTest {
         assertEquals("This is your free QRun this month.", hostingNote(Wallet()))
         assertEquals("Uses 1 of your 2 paid hostings.", hostingNote(Wallet(qrunsHostedFree = 1, credits = Credits(qrunHosting = 2))))
         assertEquals("You've hosted your free QRun this month. This one is ₹99.", hostingNote(Wallet(qrunsHostedFree = 1)))
-        assertNull(hostingNote(Wallet(qrunsHostedFree = 3, unlimitedHost = true)))
+        assertNull(hostingNote(Wallet(freeQruns = null)))
     }
 }

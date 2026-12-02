@@ -2,8 +2,9 @@
 --
 --   * StepQ Pro: ₹99 a month, or ₹899 a year (shown against ₹1,188, 24% off). Razorpay
 --     Subscriptions renew it; Pro lasts while the subscription is paid up.
---   * Hosting a QRun: every member posts one QRun a month for free (`free_qruns`, editable in
---     the admin panel). Each one after that is ₹99. Hosts an admin approved stay unlimited.
+--   * Hosting a QRun: still only for Pro members an admin approved as hosts (and StepQ's own
+--     admins). Each approved host posts one QRun a month for free (`free_qruns`, editable in the
+--     admin panel); each one after that is ₹99.
 --   * Restoring a streak: once the month's free restores (`streak_restores`) are used, each
 --     extra restore is ₹10.
 --
@@ -59,9 +60,9 @@ grant select on app.price_list to authenticated;
 drop policy if exists price_list_read on app.price_list;
 create policy price_list_read on app.price_list for select to authenticated using (true);
 
--- One free QRun a month for everyone; admins can change it in "Pro & limits".
+-- One free QRun a month for approved hosts; admins can change it in "Pro & limits".
 insert into app.plan_features (key, label, kind, free_value, pro_value, unit, sort) values
-  ('free_qruns', 'QRuns to host free', 'limit', 1, 1, 'a month', 35)
+  ('free_qruns', 'QRuns approved hosts post free', 'limit', 1, 1, 'a month', 35)
 on conflict (key) do nothing;
 
 -- ---------------------------------------------------------------------------------------
@@ -505,7 +506,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------
--- QRuns: one free a month, then a paid hosting credit each
+-- QRuns: Pro members an admin approved; one free a month, then a paid hosting credit each
 -- ---------------------------------------------------------------------------------------
 create or replace function app.check_qrun_host() returns trigger
 language plpgsql security definer set search_path = ''
@@ -519,12 +520,13 @@ begin
   if me is null or app.i_am_admin() then
     return new;
   end if;
-  new.official := false;
-  -- Hosts an admin approved (Pro with plan_qrun) post as many as they like, as before.
-  if app.has_feature(me, 'plan_qrun')
-     and exists (select 1 from app.profiles p where p.id = me and p.qrun_host) then
-    return new;
+  -- As before: only Pro members (plan_qrun) an admin has made a QRun host.
+  if not app.has_feature(me, 'plan_qrun')
+     or not exists (select 1 from app.profiles p where p.id = me and p.qrun_host) then
+    raise exception 'QRuns are posted by StepQ and by Pro members StepQ has made hosts.'
+      using errcode = '42501', hint = 'plan_limit:plan_qrun';
   end if;
+  new.official := false;
   -- One at a time, so two quick posts can't both take the last free one.
   perform pg_advisory_xact_lock(hashtext('qrun_hosting:' || me::text));
   lim := app.feature_value(me, 'free_qruns');
@@ -547,8 +549,6 @@ begin
     using errcode = 'P0001', hint = 'plan_limit:qrun_hosting';
 end $$;
 
--- Free members can host now, so asking to be an unlimited host is no longer Pro-only.
--- (app.request_qrun_host is unchanged: admins still approve unlimited hosts.)
 
 -- ---------------------------------------------------------------------------------------
 -- Streak restores: the month's free ones first, then a paid credit each
@@ -655,7 +655,8 @@ as $$
       select count(*) from app.usage_events
       where user_id = auth.uid() and kind = 'qrun_hosted' and at >= app.ist_month_start()
     ),
-    'unlimited_host', coalesce((
+    -- Pro and approved by an admin: may host QRuns at all.
+    'can_host', coalesce((
       select p.qrun_host and app.has_feature(p.id, 'plan_qrun') from app.profiles p where p.id = auth.uid()
     ), false),
     'pro_source', (select pro_source from app.profiles where id = auth.uid()),

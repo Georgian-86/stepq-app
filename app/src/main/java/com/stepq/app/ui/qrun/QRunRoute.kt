@@ -65,11 +65,16 @@ class QRunSection internal constructor(
             onJoin = { joining.value = it.id },
             onOpenPlanner = { pageState.value = PLANNER },
             onPost = {
-                // Everyone hosts one QRun a month free, then pays per QRun when posting it. The
-                // server checks and charges; the form only says which this one is.
-                com.stepq.app.data.Payments.refreshAsync()
-                vm.clearFormError()
-                pageState.value = POST
+                // Only StepQ (admins) and Pro members StepQ approved can host; the server checks too.
+                // Approved hosts post one a month free and pay per QRun after that, when posting.
+                val plan = com.stepq.app.data.Pro.plan.value
+                if (state.value.data?.isAdmin == true || plan?.canPostQRun == true || plan == null) {
+                    com.stepq.app.data.Payments.refreshAsync()
+                    vm.clearFormError()
+                    pageState.value = POST
+                } else {
+                    com.stepq.app.ui.components.ProSheets.show(com.stepq.app.data.MyPlan.F.PLAN_QRUN)
+                }
             },
             onSort = vm::setSort,
             onPrice = vm::setPrice,

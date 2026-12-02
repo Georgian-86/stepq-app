@@ -112,7 +112,7 @@ fun upgradePerks(plan: MyPlan): List<Perk> {
         out += Perk(Icons.Outlined.WaterDrop, "Water reminders", freeCount(MyPlan.F.WATER_REMINDERS, "a day"), count(MyPlan.F.WATER_REMINDERS, "a day"))
     }
     if (differs(MyPlan.F.PLAN_QRUN) && on(MyPlan.F.PLAN_QRUN)) {
-        out += Perk(Icons.Outlined.DirectionsRun, "Host QRuns", "1 free a month", "Ask for unlimited")
+        out += Perk(Icons.Outlined.DirectionsRun, "Host QRuns", "Join only", "Yes")
     }
     return out
 }

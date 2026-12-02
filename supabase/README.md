@@ -64,12 +64,12 @@ The iOS app keeps using the App Store for Pro, as Apple requires.
 | --- | --- | --- |
 | StepQ Pro, monthly | ₹99 a month | Razorpay subscription; Pro lasts while it's paid up |
 | StepQ Pro, yearly | ₹899 a year (shown against ₹1,188, 24% off) | Razorpay subscription |
-| Host a QRun | 1 free a month, then ₹99 each | Buys one hosting credit, used when the QRun is posted |
+| Host a QRun | Approved hosts: 1 free a month, then ₹99 each | Buys one hosting credit, used when the QRun is posted |
 | Restore a streak | The plan's free restores, then ₹10 each | Buys one restore credit, used when restoring |
 
 Prices live in `app.price_list` (admins change the one-time prices from the dashboard; Pro prices
-come from the Razorpay plans). The free QRun allowance is the `free_qruns` limit in "Pro & limits".
-Hosts an admin approved stay unlimited.
+come from the Razorpay plans). Hosting is still for Pro members an admin approved as hosts; their free QRuns a
+month are the `free_qruns` limit in "Pro & limits".
 
 **Nothing is granted from the phone.** The `razorpay-checkout` Edge Function creates each order at
 the server's price, then checks checkout's signature with the secret key and asks Razorpay that the

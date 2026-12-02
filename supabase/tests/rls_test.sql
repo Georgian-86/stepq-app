@@ -105,11 +105,10 @@ select pg_temp.expect_error($$insert into app.challenges (title, starts_at, ends
 reset role;
 
 -- QRuns: anyone signed in sees the feed with the host's name, but can only post and join as themselves.
--- Everyone hosts one QRun a month free, then pays per QRun (see the payment checks below);
--- hosts an admin approved post as many as they like. The stranger's free one is used up here.
-insert into app.usage_events (user_id, kind) values ('00000000-0000-0000-0000-00000000000c', 'qrun_hosted');
+-- Posting needs Pro and an admin's OK (see the Pro checks below); the stranger has both here.
+-- Approved hosts post one a month free, then pay per QRun (see the payment checks below).
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Free run', 'X', now() + interval '1 day')$$, 'free member posting a second QRun this month');
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Free run', 'X', now() + interval '1 day')$$, 'free member posting a QRun');
 reset role;
 update app.profiles set plan = 'pro', qrun_host = true where id = '00000000-0000-0000-0000-00000000000c';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
@@ -609,10 +608,7 @@ update app.profiles set theme = 'gold', photo_path = auth.uid()::text || '/me.jp
 select pg_temp.expect((select theme from app.profiles where id = auth.uid()) = 'gold', 'pro: changes theme');
 select pg_temp.expect_error($$update app.profiles set photo_path = '00000000-0000-0000-0000-0000000000f2/x.jpg' where id = auth.uid()$$, 'pro: photo path in someone else''s folder');
 select pg_temp.expect_error($$update app.profiles set bff_id = '00000000-0000-0000-0000-00000000000c' where id = auth.uid()$$, 'pro: pinning a non-friend');
-reset role;
-insert into app.usage_events (user_id, kind) values ('00000000-0000-0000-0000-0000000000f1', 'qrun_hosted');
-select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
-select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Mine', 'X', now() + interval '1 day')$$, 'pro: a second QRun this month before an admin approves');
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Mine', 'X', now() + interval '1 day')$$, 'pro: posting a QRun before an admin approves');
 select app.request_qrun_host();
 select pg_temp.expect((select qrun_host_requested_at is not null from app.profiles where id = auth.uid()), 'pro: asks to host QRuns');
 reset role;
@@ -802,7 +798,12 @@ select pg_temp.expect_error($$select app.razorpay_apply_subscription('sub_x', 'a
 select pg_temp.expect_error($$select app.refresh_paid_plan(auth.uid())$$, 'pay: member refreshing their plan');
 select pg_temp.expect_error($$select app.admin_set_price('streak_restore', 100)$$, 'pay: member calling the admin price editor');
 select pg_temp.expect_error($$update app.profiles set pro_source = 'razorpay' where id = auth.uid()$$, 'pay: member setting pro_source');
--- QRun hosting: the first this month is free, the next needs a paid credit.
+-- QRun hosting: only for approved Pro hosts. The first this month is free, the next needs a paid credit.
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Not a host', 'X', now() + interval '1 day')$$, 'pay: free member can''t host, even to pay');
+reset role;
+update app.profiles set plan = 'pro', qrun_host = true where id = '00000000-0000-0000-0000-0000000000d1';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect((app.my_wallet() ->> 'can_host')::boolean, 'pay: approved host can host');
 insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Dev''s free walk', 'Powai Lake', now() + interval '1 day');
 select pg_temp.expect((app.my_wallet() ->> 'qruns_hosted_free')::int = 1, 'pay: free QRun counted');
 select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Second', 'X', now() + interval '1 day')$$, 'pay: second QRun without paying');
@@ -826,6 +827,9 @@ insert into app.qruns (created_by, title, place_name, starts_at) values (auth.ui
 select pg_temp.expect(((app.my_wallet() -> 'credits') ->> 'qrun_hosting')::int = 0, 'pay: hosting uses the credit');
 select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Third', 'X', now() + interval '1 day')$$, 'pay: credit used up');
 reset role;
+
+-- Back to a plain Free member for the rest.
+update app.profiles set plan = 'free', qrun_host = false where id = '00000000-0000-0000-0000-0000000000d1';
 
 -- Streak restores: the month's free ones, then a paid one.
 insert into app.step_shares (from_user, to_user, day, steps)

@@ -103,7 +103,7 @@ class QRunViewModel(private val repo: QRunsRepository) : ViewModel() {
             com.stepq.app.ui.components.PayRequest(
                 product = com.stepq.app.data.Products.QRUN_HOSTING,
                 title = "Host this QRun for $price",
-                body = "Everyone hosts one QRun a month free, and you've used this month's. Pay $price and your QRun goes up straight away.",
+                body = "Hosts post one QRun a month free, and you've used this month's. Pay $price and your QRun goes up straight away.",
                 onPaid = onPaid,
             ),
         )

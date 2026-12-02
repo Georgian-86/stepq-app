@@ -168,9 +168,9 @@ private fun ProMember(plan: MyPlan, profile: Profile?, wallet: com.stepq.app.dat
     Line(
         "Host QRuns",
         when {
-            plan.canPostQRun -> "Unlimited ✓"
+            plan.canPostQRun -> "1 free a month ✓"
             plan.qrunHostRequestedAt != null -> "Asked · StepQ will reply"
-            else -> "1 free a month · ask for more"
+            else -> "Ask StepQ"
         },
         valueColor = if (plan.canPostQRun) StepqColors.Deep else ProColors.GoldText,
     ) {
@@ -201,7 +201,7 @@ private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> 
     Section("Free vs Pro")
     PlanTable(plan.features)
     Text(
-        "Everyone hosts one QRun a month free; each one after that is ${com.stepq.app.data.Products.DEFAULT_PRICES.first { it.product == com.stepq.app.data.Products.QRUN_HOSTING }.text}.",
+        "QRuns are hosted by StepQ and by Pro members StepQ approves: one a month free, then ${com.stepq.app.data.Products.DEFAULT_PRICES.first { it.product == com.stepq.app.data.Products.QRUN_HOSTING }.text} each.",
         style = StepqType.Small,
         color = StepqColors.Muted,
         modifier = Modifier.padding(top = 8.dp),

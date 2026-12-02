@@ -35,7 +35,7 @@ class PaymentsTest {
             Wallet.serializer(),
             """
             {"prices":[{"product":"streak_restore","label":"Restore one streak","amount_paise":1500,"compare_at_paise":null,"kind":"one_time","period_months":null}],
-             "credits":{"qrun_hosting":2,"streak_restore":0},"free_qruns":1,"qruns_hosted_free":1,"unlimited_host":false,
+             "credits":{"qrun_hosting":2,"streak_restore":0},"free_qruns":1,"qruns_hosted_free":1,"can_host":true,
              "pro_source":"razorpay","subscription":{"product":"pro_yearly","status":"active","current_end":"2027-12-03T10:00:00+00:00","cancel_at_period_end":false}}
             """.trimIndent(),
         )
@@ -51,7 +51,6 @@ class PaymentsTest {
     fun qrunHosting() {
         assertEquals(1, Wallet().freeQrunsLeft)
         assertFalse(Wallet(qrunsHostedFree = 1).canHostFree)
-        assertNull(Wallet(qrunsHostedFree = 5, unlimitedHost = true).freeQrunsLeft)
         assertNull(Wallet(freeQruns = null).freeQrunsLeft)
         assertFalse(ProSubscription("pro_monthly", "active", cancelAtPeriodEnd = true).renews)
     }
