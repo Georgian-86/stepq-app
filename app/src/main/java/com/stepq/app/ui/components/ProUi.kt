@@ -266,9 +266,9 @@ fun limitCopy(key: String, limit: Int?, isPro: Boolean): Pair<String, String> = 
     MyPlan.F.WATER_REMINDERS -> "That's your $limit water reminders for today" to "They open again at midnight. StepQ Pro sends as many as you like."
     MyPlan.F.STREAK_RESTORES ->
         if (limit == 0) "Streak restores are a Pro feature" to "Pro members can bring back a streak they missed yesterday."
-        else "You've used your $limit restores this month" to (if (isPro) "They come back on the 1st." else "They come back on the 1st. Pro members get 8 a month.")
+        else "You've used your $limit restores this month" to (if (isPro) "They come back on the 1st, or restore one for ₹10 from Streaks." else "They come back on the 1st, or restore one for ₹10 from Streaks. Pro members get more every month.")
     MyPlan.F.PLAN_QRUN ->
-        if (isPro) "Ask StepQ to host QRuns" to "QRuns are hosted by StepQ and by Pro members StepQ approves. Ask, and we'll let you know."
+        if (isPro) "Ask StepQ to host QRuns" to "QRuns are hosted by StepQ and by Pro members StepQ approves: one a month free, then ₹99 each. Ask, and we'll let you know."
         else "Hosting QRuns is for Pro members" to "QRuns are posted by StepQ and by Pro members StepQ approves. You can join any QRun."
     MyPlan.F.UPLOAD_PHOTO -> "Profile photos are a Pro feature" to "Put your own photo on your profile, streaks and leaderboards. Friends see it; everyone else sees your avatar."
     MyPlan.F.CHANGE_THEME -> "Themes are a Pro feature" to "Pick Ocean, Grape, Sunset or Gold for the whole app."

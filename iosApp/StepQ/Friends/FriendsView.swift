@@ -92,7 +92,7 @@ struct FriendsView: View {
                         }
                         Spacer()
                         if let s = streaks[row.person.id], s.streak > 0 {
-                            Label("\(s.streak)", systemImage: "flame.fill").font(Typo.smallStrong).foregroundStyle(Palette.tomato)
+                            Label { Text("\(s.streak)") } icon: { StreakRunner() }.font(Typo.smallStrong).foregroundStyle(Palette.tomato)
                                 .accessibilityLabel("\(s.streak) day streak")
                         }
                         if !row.isMe {

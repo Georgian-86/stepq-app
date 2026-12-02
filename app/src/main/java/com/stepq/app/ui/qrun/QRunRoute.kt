@@ -66,8 +66,10 @@ class QRunSection internal constructor(
             onOpenPlanner = { pageState.value = PLANNER },
             onPost = {
                 // Only StepQ (admins) and Pro members StepQ approved can host; the server checks too.
+                // Approved hosts post one a month free and pay per QRun after that, when posting.
                 val plan = com.stepq.app.data.Pro.plan.value
                 if (state.value.data?.isAdmin == true || plan?.canPostQRun == true || plan == null) {
+                    com.stepq.app.data.Payments.refreshAsync()
                     vm.clearFormError()
                     pageState.value = POST
                 } else {
@@ -92,6 +94,7 @@ class QRunSection internal constructor(
                 busy = s.busy,
                 error = s.formError,
                 canSetPrice = s.data?.isAdmin == true,
+                hostingNote = if (s.data?.isAdmin == true) null else hostingNote(com.stepq.app.data.Payments.wallet.collectAsState().value),
                 onPost = { title, place, date, time, price ->
                     vm.post(title, place, date, time, java.time.ZoneId.systemDefault(), price) {
                         askNotifications()
@@ -231,4 +234,17 @@ private fun addToCalendar(context: Context, run: QRun) {
 
 private fun openUrl(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
+
+/** Under "Post QRun": whether this one is free, uses a paid hosting, or will cost ₹99. */
+fun hostingNote(wallet: com.stepq.app.data.Wallet?): String? {
+    val w = wallet ?: return null
+    val price = w.price(com.stepq.app.data.Products.QRUN_HOSTING).text
+    val free = w.freeQrunsLeft
+    return when {
+        free == null -> null
+        free > 0 -> if (free == 1) "This is your free QRun this month." else "$free free QRuns left this month."
+        w.credits.qrunHosting > 0 -> "Uses 1 of your ${w.credits.qrunHosting} paid hosting${if (w.credits.qrunHosting == 1) "" else "s"}."
+        else -> "You've hosted your free QRun this month. This one is $price."
+    }
 }

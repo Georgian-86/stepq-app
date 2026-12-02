@@ -43,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -158,7 +157,7 @@ fun HomeScreen(
             com.stepq.app.ui.friends.Toast(
                 message,
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 16.dp),
-                icon = Icons.Outlined.Whatshot,
+                icon = com.stepq.app.ui.components.StreakRunner,
             )
         }
         if (celebrate) {
@@ -262,7 +261,7 @@ private fun ShareCard(state: HomeUiState, onOpen: () -> Unit, onAddFriends: () -
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Whatshot, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(24.dp))
+        Icon(com.stepq.app.ui.components.StreakRunner, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(24.dp))
         Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
             Text(
                 when {
@@ -493,7 +492,7 @@ private fun FriendLine(row: FriendRow) {
     }
 }
 
-/** My streak with one friend: a flame and the days in a row. */
+/** My streak with one friend: the runner and the days in a row. */
 @Composable
 private fun StreakChip(days: Int, modifier: Modifier = Modifier) {
     Row(
@@ -504,7 +503,7 @@ private fun StreakChip(days: Int, modifier: Modifier = Modifier) {
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Whatshot, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(14.dp))
+        Icon(com.stepq.app.ui.components.StreakRunner, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(2.dp))
         Text(days.toString(), style = StepqType.SmallStrong, color = StepqColors.Ink)
     }

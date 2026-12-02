@@ -401,6 +401,8 @@ fun PostQRunScreen(
     initialSuggestions: List<Place> = emptyList(),
     /** StepQ admins can set a price; everyone else posts free QRuns. */
     canSetPrice: Boolean = false,
+    /** What hosting this one costs, e.g. "Your free QRun this month", or null to say nothing. */
+    hostingNote: String? = null,
 ) {
     BackHandler(onBack = onClose)
     var title by rememberSaveable { mutableStateOf("") }
@@ -528,6 +530,10 @@ fun PostQRunScreen(
                 color = if (error != null) StepqColors.TomatoText else StepqColors.Muted,
                 textAlign = TextAlign.Center,
             )
+            hostingNote?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = StepqType.SmallStrong, color = StepqColors.Deep, textAlign = TextAlign.Center)
+            }
             Spacer(Modifier.height(10.dp))
             StepqButton(
                 "Post QRun",

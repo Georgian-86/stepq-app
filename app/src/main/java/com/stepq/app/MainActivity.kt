@@ -27,7 +27,16 @@ import androidx.compose.ui.platform.LocalUriHandler
 import com.stepq.app.ui.theme.StepqTheme
 import io.github.jan.supabase.auth.handleDeeplinks
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataListener {
+    // Razorpay's checkout reports back to the activity that opened it.
+    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: com.razorpay.PaymentData?) {
+        com.stepq.app.data.RazorpayCheckout.onSuccess(razorpayPaymentId, paymentData)
+    }
+
+    override fun onPaymentError(code: Int, response: String?, paymentData: com.razorpay.PaymentData?) {
+        com.stepq.app.data.RazorpayCheckout.onError(code, response)
+    }
+
     /**
      * Health Connect (and Android's permission manager) open the app with these actions to ask
      * why it wants health data. Google Play requires the answer to be the privacy policy, so
@@ -52,6 +61,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleAuthLink(intent)
         handlePushTap(intent)
+        com.stepq.app.data.RazorpayCheckout.preload(this)
         val app = application as StepqApplication
         val lastCrash = CrashLog.read(this)
         setContent {

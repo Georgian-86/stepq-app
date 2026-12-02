@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,6 +111,9 @@ fun StreaksScreen(
             }
             val lostRows = lost.mapNotNull { l -> state.shareTo.firstOrNull { it.id == l.friendId }?.let { it to l.streak } }
             if (plan != null && lostRows.isNotEmpty()) {
+                val wallet by com.stepq.app.data.Payments.wallet.collectAsState()
+                val restorePrice = (wallet ?: com.stepq.app.data.Wallet()).price(com.stepq.app.data.Products.STREAK_RESTORE).text
+                val paidLeft = wallet?.credits?.streakRestore ?: 0
                 val limit = plan.limit(com.stepq.app.data.MyPlan.F.STREAK_RESTORES)
                 val used = plan.usage.streakRestores
                 Section(
@@ -119,7 +121,8 @@ fun StreaksScreen(
                     when {
                         plan.feature(com.stepq.app.data.MyPlan.F.STREAK_RESTORES) == null -> "Restore one to bring it back."
                         limit == null -> "Restore any of them. Unlimited restores with StepQ Pro."
-                        used >= limit -> "You've used all $limit restores this month. They come back on the 1st."
+                        used >= limit && paidLeft > 0 -> "You've used this month's free restores, and have $paidLeft paid restore${if (paidLeft == 1) "" else "s"} to use."
+                        used >= limit -> "You've used all $limit free restores this month. Restore one for $restorePrice, or they come back on the 1st."
                         else -> "$used of $limit restores used this month. Restore one to bring it back."
                     },
                 )
@@ -141,7 +144,7 @@ fun StreaksScreen(
                 groups.endingTonight.forEach { Line(it, state.sharing) { onShare(setOf(it.person.id)) } }
             }
             if (groups.going.isNotEmpty()) {
-                Section("Kept today 🔥", "Shared today. Come back tomorrow to keep them going.")
+                Section("Kept today", "Shared today. Come back tomorrow to keep them going.")
                 groups.going.forEach { Line(it, state.sharing) { onShare(setOf(it.person.id)) } }
             }
             if (groups.notStarted.isNotEmpty()) {
@@ -160,7 +163,7 @@ fun StreaksScreen(
             com.stepq.app.ui.friends.Toast(
                 message,
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 16.dp),
-                icon = Icons.Outlined.Whatshot,
+                icon = com.stepq.app.ui.components.StreakRunner,
             )
         }
     }
@@ -243,7 +246,7 @@ private fun Section(title: String, hint: String) {
     Text(hint, style = StepqType.Small, color = StepqColors.Muted, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
 }
 
-/** One friend: avatar, name, their streak (🔥 12, 💯 at 100, ⏳ if it ends tonight) and Share. */
+/** One friend: avatar, name, their streak (runner 12, 💯 at 100, ⏳ if it ends tonight) and Share. */
 @Composable
 private fun Line(row: StreakRow, busy: Boolean, onShare: () -> Unit) {
     Row(
@@ -277,7 +280,7 @@ private fun Line(row: StreakRow, busy: Boolean, onShare: () -> Unit) {
             )
         }
         if (row.streak > 0) {
-            Text(streakBadge(row), fontSize = 18.sp, style = StepqType.BodyStrong, color = StepqColors.Ink, modifier = Modifier.padding(end = 10.dp))
+            com.stepq.app.ui.components.StreakText(streakBadge(row), StepqType.BodyStrong.copy(fontSize = 18.sp), StepqColors.Ink, Modifier.padding(end = 10.dp), iconSize = 20.dp)
         }
         if (!row.sharedToday) SmallPill("Share", filled = true, enabled = !busy, onClick = onShare)
     }
@@ -290,7 +293,7 @@ private fun HowItWorks() {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("How streaks work", style = StepqType.BodyStrong, color = StepqColors.Ink)
-        Text("🔥  Share your steps with a friend every day to grow your streak with them.", style = StepqType.Small, color = StepqColors.Muted)
+        com.stepq.app.ui.components.StreakText(" Share your steps with a friend every day to grow your streak with them.", StepqType.Small, StepqColors.Muted)
         Text("⏳  Haven't shared with them yet today? The streak ends at midnight.", style = StepqType.Small, color = StepqColors.Muted)
         Text("💯  Reach 100 days in a row together.", style = StepqType.Small, color = StepqColors.Muted)
         Text("Each friend's streak is separate, so you can keep many going at once.", style = StepqType.Small, color = StepqColors.Muted)
@@ -355,16 +358,12 @@ private fun BffCard(top: Pair<StreakRow, Boolean>?, canPin: Boolean, busy: Boole
                     color = if (onNight) com.stepq.app.ui.theme.ProColors.GoldOnNight else com.stepq.app.ui.theme.ProColors.GoldText,
                 )
                 Text(row?.person?.displayName ?: "Pin your best friend", style = StepqType.BodyStrong, color = text)
-                Text(
-                    when {
-                        row == null -> "They'll stay at the top of your streaks."
-                        row.sharedToday -> "🔥 ${row.streak} · shared today"
-                        row.streak > 0 -> "🔥 ${row.streak} · ends tonight"
-                        else -> "No streak yet. Share today to start one."
-                    },
-                    style = StepqType.Small,
-                    color = muted,
-                )
+                when {
+                    row == null -> Text("They'll stay at the top of your streaks.", style = StepqType.Small, color = muted)
+                    row.sharedToday -> com.stepq.app.ui.components.StreakText("${row.streak} · shared today", StepqType.Small, muted, iconSize = 14.dp)
+                    row.streak > 0 -> com.stepq.app.ui.components.StreakText("${row.streak} · ends tonight", StepqType.Small, muted, iconSize = 14.dp)
+                    else -> Text("No streak yet. Share today to start one.", style = StepqType.Small, color = muted)
+                }
             }
             if (row != null && !row.sharedToday) {
                 SmallPill("Share", filled = true, enabled = !busy, onClick = { onShare(row.person.id) })
@@ -418,7 +417,7 @@ private fun LostLine(person: com.stepq.app.data.PersonSummary, streak: Int, busy
         com.stepq.app.ui.components.PersonAvatar(person.avatar, 44.dp, person.id)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(person.displayName, style = StepqType.BodyStrong, color = StepqColors.Ink)
-            Text("Was 🔥 $streak · ended last night", style = StepqType.Small, color = StepqColors.Muted)
+            Text("Was a $streak-day streak · ended last night", style = StepqType.Small, color = StepqColors.Muted)
         }
         SmallPill(if (busy) "Restoring…" else "Restore", filled = true, enabled = !busy, onClick = onRestore)
     }
@@ -442,7 +441,7 @@ private fun BffPicker(friends: List<com.stepq.app.data.PersonSummary>, current: 
                 ) {
                     com.stepq.app.ui.components.PersonAvatar(f.avatar, 40.dp, f.id)
                     Text(f.displayName, style = StepqType.BodyStrong, color = StepqColors.Ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
-                    streaks[f.id]?.let { Text("🔥 $it", style = StepqType.SmallStrong, color = StepqColors.Ink, modifier = Modifier.padding(end = 8.dp)) }
+                    streaks[f.id]?.let { com.stepq.app.ui.components.StreakText("$it", StepqType.SmallStrong, StepqColors.Ink, Modifier.padding(end = 8.dp), iconSize = 14.dp) }
                     if (f.id == current) Text("Pinned", style = StepqType.SmallStrong, color = com.stepq.app.ui.theme.ProColors.GoldText)
                 }
             }

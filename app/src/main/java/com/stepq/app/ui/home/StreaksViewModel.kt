@@ -36,12 +36,16 @@ class StreaksViewModel(private val repo: HomeRepository) : ViewModel() {
         }
     }
 
-    /** Brings back yesterday's streak with a friend, using one of this month's restores. */
+    /**
+     * Brings back yesterday's streak with a friend, using one of this month's free restores, or
+     * a paid one (₹10 each) once those are used.
+     */
     fun restore(friendId: String, name: String) {
         if (_restoring.value != null) return
         val plan = com.stepq.app.data.Pro.plan.value
-        if (plan?.restoresLeft == 0) {
-            com.stepq.app.ui.components.ProSheets.show(com.stepq.app.data.MyPlan.F.STREAK_RESTORES)
+        val paidLeft = com.stepq.app.data.Payments.wallet.value?.credits?.streakRestore ?: 0
+        if (plan?.restoresLeft == 0 && paidLeft == 0) {
+            offerPaidRestore(friendId, name)
             return
         }
         _restoring.value = friendId
@@ -50,15 +54,33 @@ class StreaksViewModel(private val repo: HomeRepository) : ViewModel() {
                 .onSuccess { left ->
                     _lost.value = _lost.value.filterNot { it.friendId == friendId }
                     _state.value = _state.value.copy(toast = restoreToast(name.substringBefore(' '), left))
+                    com.stepq.app.data.Payments.refreshAsync()
                     refresh()
                 }
                 .onFailure { e ->
-                    if (!com.stepq.app.ui.components.ProSheets.showFor(e)) {
-                        _state.value = _state.value.copy(toast = "Couldn't restore that streak. Try again.")
+                    when {
+                        com.stepq.app.data.planLimitKey(e) == com.stepq.app.data.MyPlan.F.STREAK_RESTORES -> offerPaidRestore(friendId, name)
+                        !com.stepq.app.ui.components.ProSheets.showFor(e) ->
+                            _state.value = _state.value.copy(toast = "Couldn't restore that streak. Try again.")
                     }
                 }
             _restoring.value = null
         }
+    }
+
+    /** Out of free restores: offer this one for ₹10, and restore it once paid. */
+    private fun offerPaidRestore(friendId: String, name: String) {
+        val first = name.substringBefore(' ')
+        val price = (com.stepq.app.data.Payments.wallet.value ?: com.stepq.app.data.Wallet())
+            .price(com.stepq.app.data.Products.STREAK_RESTORE).text
+        com.stepq.app.ui.components.PaySheets.show(
+            com.stepq.app.ui.components.PayRequest(
+                product = com.stepq.app.data.Products.STREAK_RESTORE,
+                title = "Bring back your streak with $first",
+                body = "You've used this month's free restores. Restore this one for $price; it's back the moment you pay.",
+                onPaid = { restore(friendId, name) },
+            ),
+        )
     }
 
     /** Pins a friend to the top of Streaks (Pro), or unpins with null. */

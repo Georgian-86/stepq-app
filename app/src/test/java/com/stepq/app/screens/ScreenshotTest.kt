@@ -753,6 +753,44 @@ class ScreenshotTest {
         com.stepq.app.ui.pro.UpgradeScreen(freePlan, asked = true, onAsk = {}, onExplore = {}, onClose = {})
     }
 
+    // Razorpay checkout: Pro monthly or yearly, and the ₹10 / ₹99 one-time purchases.
+    private val wallet = com.stepq.app.data.Wallet()
+    private val checkout = com.stepq.app.ui.pro.ProCheckout(
+        wallet.price(com.stepq.app.data.Products.PRO_MONTHLY),
+        wallet.price(com.stepq.app.data.Products.PRO_YEARLY),
+    )
+    @Test fun pay01UpgradeWithPrices() = snap("PAY01-upgrade-monthly-or-yearly") {
+        com.stepq.app.ui.pro.UpgradeScreen(freePlan, asked = false, onAsk = {}, onExplore = {}, onClose = {}, checkout = checkout)
+    }
+    @Test fun pay02BenefitsWithPrices() = snap("PAY02-pro-benefits-with-prices") {
+        com.stepq.app.ui.pro.ProBenefitsScreen(freePlan, asked = false, onAsk = {}, onCompare = {}, onBack = {}, checkout = checkout)
+    }
+    @Test fun pay03FreeProPage() = snap("PAY03-profile-pro-page-buy", withPlan(freePlan) {
+        com.stepq.app.ui.pro.ProScreen(freePlan, profileState.profile, onWaitlist = false, onJoinWaitlist = {}, onInsights = {}, onBack = {}, onMessage = {}, checkout = checkout.copy(error = "The payment didn't go through. You haven't been charged."))
+    })
+    @Test fun pay04ProSubscription() = snap("PAY04-pro-yearly-renews", withPlan(proPlan, "me") {
+        com.stepq.app.ui.pro.ProScreen(
+            proPlan, profileState.profile, onWaitlist = false, onJoinWaitlist = {}, onInsights = {}, onBack = {}, onMessage = {},
+            wallet = wallet.copy(proSource = "razorpay", subscription = com.stepq.app.data.ProSubscription("pro_yearly", "active", "2027-12-03T10:00:00Z")),
+        )
+    })
+    @Test fun pay05RestoreForTen() = snap("PAY05-restore-streak-for-10") {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            com.stepq.app.ui.components.PaySheet(
+                com.stepq.app.ui.components.PayRequest(com.stepq.app.data.Products.STREAK_RESTORE, "Bring back your streak with Asha", "You've used this month's free restores. Restore this one for ₹10; it's back the moment you pay.") {},
+                wallet, busy = false, error = null, onPay = {}, onDismiss = {},
+            )
+        }
+    }
+    @Test fun pay06HostForNinetyNine() = snap("PAY06-host-qrun-for-99") {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            com.stepq.app.ui.components.PaySheet(
+                com.stepq.app.ui.components.PayRequest(com.stepq.app.data.Products.QRUN_HOSTING, "Host this QRun for ₹99", "Everyone hosts one QRun a month free, and you've used this month's. Pay ₹99 and your QRun goes up straight away.") {},
+                wallet, busy = false, error = null, onPay = {}, onDismiss = {},
+            )
+        }
+    }
+
     @Test fun a26Goal() = snap("A26-daily-goal") {
         com.stepq.app.ui.profile.EditGoalScreen(8000, saving = false, onSave = {}, onBack = {})
     }

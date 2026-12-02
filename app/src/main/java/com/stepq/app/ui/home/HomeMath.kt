@@ -130,7 +130,7 @@ fun streakGroups(
 
 /** Snapchat-style marks next to a streak: 💯 at 100 days, ⏳ when it ends tonight. */
 fun streakBadge(row: StreakRow): String = buildString {
-    append("🔥 ").append(row.streak)
+    append(row.streak)
     if (row.streak >= 100) append(" 💯")
     if (row.endsTonight) append(" ⏳")
 }

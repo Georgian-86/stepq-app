@@ -39,7 +39,7 @@ admin change goes to `app.admin_log`.
 
 The migration also creates the private `avatars` storage bucket (1 MB, JPEG/PNG/WebP). A photo
 is readable only by its owner and by people who can see their profile (friends and group mates).
-There are no payments: members become Pro when an admin sets them.
+Members also become Pro by paying (Razorpay on Android, the App Store on iOS; see below).
 
 ### Round 2 (`20261127100000_pro_tier_round2.sql`)
 
@@ -54,3 +54,60 @@ Free members see a full-screen "Upgrade to StepQ Pro" page from every limit shee
 Streaks when restores run out. It also pops up on its own when the app opens, at most once
 every `upgrade_popup_days` days (admin panel, Free column; 0 turns it off), never on the first
 day and never once they've asked for Pro. The perks it lists come from `app.plan_features`.
+
+## Payments with Razorpay (`20261203000000_razorpay_payments.sql`)
+
+Android members pay inside the app with Razorpay's checkout (UPI, cards, net banking, wallets).
+The iOS app keeps using the App Store for Pro, as Apple requires.
+
+| What | Price | How it works |
+| --- | --- | --- |
+| StepQ Pro, monthly | ₹99 a month | Razorpay subscription; Pro lasts while it's paid up |
+| StepQ Pro, yearly | ₹899 a year (shown against ₹1,188, 24% off) | Razorpay subscription |
+| Host a QRun | Approved hosts: 1 free a month, then ₹99 each | Buys one hosting credit, used when the QRun is posted |
+| Restore a streak | The plan's free restores, then ₹10 each | Buys one restore credit, used when restoring |
+
+Prices live in `app.price_list` (admins change the one-time prices from the dashboard; Pro prices
+come from the Razorpay plans). Hosting is still for Pro members an admin approved as hosts; their free QRuns a
+month are the `free_qruns` limit in "Pro & limits".
+
+**Nothing is granted from the phone.** The `razorpay-checkout` Edge Function creates each order at
+the server's price, then checks checkout's signature with the secret key and asks Razorpay that the
+payment was captured for the right amount before adding a credit or turning Pro on. The
+`razorpay-webhook` function does the same from Razorpay's side (app closed mid-payment, renewals,
+failed renewals, cancellations, refunds). The key secret and webhook secret exist only as Supabase
+secrets; the app receives the public key id per order.
+
+### Turning it on (owner, once, in test mode first)
+
+1. **Razorpay dashboard → switch to Test mode.** Account & Settings → API Keys → generate a test
+   key. You get `rzp_test_…` and its secret.
+2. **Subscriptions → Plans → Create plan** twice:
+   - "StepQ Pro monthly": ₹99, every 1 month. Copy its `plan_…` id.
+   - "StepQ Pro yearly": ₹899, every 1 year. Copy its `plan_…` id.
+3. **Supabase SQL editor**: run `migrations/20261203000000_razorpay_payments.sql`.
+   Optional: Database → Extensions → turn on `pg_cron` *before* running it, so a daily job ends
+   Pro whose renewal never came (it's scheduled only when pg_cron is on; re-run the file after
+   turning it on).
+4. **Secrets and functions** (Supabase CLI, linked to the project):
+
+   ```sh
+   supabase secrets set RAZORPAY_KEY_ID=rzp_test_... RAZORPAY_KEY_SECRET=... \
+     RAZORPAY_WEBHOOK_SECRET=<any long random string> \
+     RAZORPAY_PLAN_PRO_MONTHLY=plan_... RAZORPAY_PLAN_PRO_YEARLY=plan_...
+   supabase functions deploy razorpay-checkout
+   supabase functions deploy razorpay-webhook --no-verify-jwt
+   ```
+
+5. **Razorpay → Account & Settings → Webhooks → Add new webhook**:
+   - URL: `https://koagkmedvsplbgmltehk.supabase.co/functions/v1/razorpay-webhook`
+   - Secret: the same `RAZORPAY_WEBHOOK_SECRET`
+   - Events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`,
+     `refund.processed`, `subscription.activated`, `subscription.charged`,
+     `subscription.pending`, `subscription.halted`, `subscription.cancelled`,
+     `subscription.completed`, `subscription.paused`, `subscription.resumed`.
+6. Test on an Android preview build with Razorpay's test UPI id `success@razorpay` or test card
+   `4111 1111 1111 1111`. Payments show in the admin dashboard under Payments.
+
+Going live later: repeat steps 1, 2, 4 and 5 in Live mode (live key, live plans, live webhook) and
+update the secrets. Payments made with test keys are marked `live = false`.
