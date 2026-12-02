@@ -169,6 +169,9 @@ fun QRunSection(repo: QRunsRepository, visible: Boolean): QRunSection {
     val places = remember { AndroidPlaces(context.applicationContext) }
     val allowed = remember { mutableStateOf(places.hasLocationPermission()) }
     var asked by rememberSaveable { mutableStateOf(false) }
+    // Tapping "Allow location": if Android has stopped asking, the Permissions page explains what to do.
+    val askLocation = com.stepq.app.ui.inapp.rememberPermissionAsk(Manifest.permission.ACCESS_COARSE_LOCATION) { allowed.value = it }
+    // The automatic first ask stays quiet either way.
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed.value = it }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -197,7 +200,7 @@ fun QRunSection(repo: QRunsRepository, visible: Boolean): QRunSection {
     return remember(vm) {
         QRunSection(
             vm, state, page, joining, places, allowed,
-            askLocation = { locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+            askLocation = askLocation,
             askNotifications = {
                 if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
                     notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

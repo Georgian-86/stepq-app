@@ -190,6 +190,14 @@ class StepqApi(private val supabaseUrl: String, anonKey: String) {
     suspend fun recordConsent(purpose: String, version: String, granted: Boolean) =
         call { profiles.recordConsent(purpose, version, granted) }
 
+    /** Sends a message to the StepQ team from Help (app.submit_support_request). */
+    @Throws(Throwable::class)
+    suspend fun sendHelpMessage(topic: String, message: String, appVersion: String) =
+        call("Couldn't send it. Check your connection and try again.") { profiles.sendHelpMessage(topic, message, "ios", appVersion) }
+
+    /** Why a help message can't be sent yet, or null. */
+    fun helpMessageProblem(message: String): String? = com.stepq.app.data.helpMessageProblem(message)
+
     /** Null when it can't be checked (offline, older database): let the person in. */
     suspend fun hasConsent(version: String, purpose: String): Boolean? = profiles.hasConsent(version, purpose).getOrNull()
 

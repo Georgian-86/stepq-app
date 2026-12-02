@@ -149,6 +149,7 @@ object WaterInbox {
     private fun notify(context: Context, title: String, body: String, id: Int = WORK.hashCode()) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
+        if (!NotificationPrefs.isOn(context, context.getString(R.string.notification_channel_default))) return
         val intent = PendingIntent.getActivity(
             context,
             0,

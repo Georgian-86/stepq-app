@@ -407,6 +407,10 @@ fun ChallengeDetailScreen(card: ChallengeCard, joining: Boolean, onJoin: () -> U
             SectionLabel("How it works")
             Check("Steps you walk from the day you join count automatically.")
             Check("One reward per person.")
+            com.stepq.app.ui.components.StepqTextLink(
+                "Official rules",
+                { com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Web(com.stepq.app.ui.components.Legal.CHALLENGE_RULES_URL)) },
+            )
             if (card.myJoinedAt != null) {
                 Spacer(Modifier.height(16.dp))
                 Progress(card)

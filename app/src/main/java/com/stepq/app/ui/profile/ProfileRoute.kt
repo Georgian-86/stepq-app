@@ -1,8 +1,5 @@
 package com.stepq.app.ui.profile
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -38,8 +35,6 @@ import com.stepq.app.ui.theme.StepqColors
 import com.stepq.app.ui.theme.StepqType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private const val SUPPORT_EMAIL = com.stepq.app.ui.components.Legal.SUPPORT_EMAIL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +79,8 @@ fun ProfileRoute(repo: ProfileRepository, auth: AuthRepository?) {
         }
     }
 
-    fun open(uri: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }
+    // Links, help and permissions all open inside the app.
+    fun open(uri: String) = com.stepq.app.ui.inapp.InApp.openUri(context, uri)
 
     Box(Modifier.fillMaxSize()) {
         com.stepq.app.ui.components.PageHost(
@@ -148,11 +144,7 @@ fun ProfileRoute(repo: ProfileRepository, auth: AuthRepository?) {
                             saveExport.launch("stepq-data-${java.time.LocalDate.now()}.json")
                         }
                     },
-                    onPermissions = {
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                        }
-                    },
+                    onPermissions = { com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Permissions) },
                     onAccount = { go("account") },
                     onUnblock = { vm.unblock(it) },
                     onOpen = { open(it) },
@@ -173,13 +165,9 @@ fun ProfileRoute(repo: ProfileRepository, auth: AuthRepository?) {
                     ProfileAction.Account -> go("account")
                     ProfileAction.Goal -> page = "goal"
                     ProfileAction.ConnectedApps -> page = "connect"
-                    ProfileAction.Notifications -> runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                        )
-                    }
+                    ProfileAction.Notifications -> com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Permissions)
                     ProfileAction.Privacy -> go("privacy")
-                    ProfileAction.Help -> open("mailto:$SUPPORT_EMAIL?subject=" + Uri.encode("StepQ app feedback"))
+                    ProfileAction.Help -> com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Help())
                     ProfileAction.LogOut -> confirmLogOut = true
                     ProfileAction.Pro -> page = "pro"
                     ProfileAction.Insights -> page = "insights"

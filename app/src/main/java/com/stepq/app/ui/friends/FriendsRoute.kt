@@ -96,9 +96,9 @@ fun FriendsRoute(
         } else if (shown == "add") {
             val context = androidx.compose.ui.platform.LocalContext.current
             val loadContacts = { vm.loadContacts { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.stepq.app.data.Contacts.emailHashes(context) } } }
-            val contactsPermission = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-            ) { granted -> if (granted) loadContacts() }
+            val askContacts = com.stepq.app.ui.inapp.rememberPermissionAsk(android.Manifest.permission.READ_CONTACTS) { granted ->
+                if (granted) loadContacts()
+            }
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 vm.openAdd()
                 // Already allowed earlier: show contacts straight away.
@@ -112,7 +112,7 @@ fun FriendsRoute(
                 state = state.add,
                 relationOf = { id -> state.data?.let { relationTo(id, it) } ?: Relation.None },
                 onType = vm::type,
-                onFindContacts = { contactsPermission.launch(android.Manifest.permission.READ_CONTACTS) },
+                onFindContacts = askContacts,
                 onRequest = vm::sendRequest,
                 onAccept = vm::accept,
                 onInvite = { shareText(context, appInviteText(state.data?.me?.username)) },
@@ -144,8 +144,11 @@ fun FriendsRoute(
                     } else {
                         SectionComingSoon("Streaks", "Share your steps with a friend every day to keep a streak with them.")
                     }
-                    FriendsSection.Community -> community?.Feed()
-                        ?: SectionComingSoon("Community", "Share your walks and wins with everyone on StepQ.")
+                    FriendsSection.Community -> if (community != null) {
+                        com.stepq.app.ui.community.CommunityRulesGate { community.Feed() }
+                    } else {
+                        SectionComingSoon("Community", "Share your walks and wins with everyone on StepQ.")
+                    }
                     FriendsSection.QRun -> qruns?.List()
                         ?: SectionComingSoon("QRun", "Plan a walk or run with people near you. Coming soon.")
                 }

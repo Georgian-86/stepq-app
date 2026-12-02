@@ -56,13 +56,22 @@ fun ConnectStepsScreen(onBack: (() -> Unit)?, fromSettings: Boolean = false, onD
     val context = LocalContext.current
     val phone = remember { PhoneStepCounter(context) }
     var note by remember { mutableStateOf<String?>(null) }
-    val denied = "Piko can't count steps without access. You can turn it on later in Settings → Apps → StepQ → Permissions."
+    val denied = "Piko can't count steps without access. You can turn it on any time in Profile → Privacy and data → Permissions."
+    // Refused twice: Android won't show its prompt again, so "Allow" can only go to the Permissions page.
+    var blocked by remember { mutableStateOf(false) }
 
     val healthLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         if (granted.containsAll(HealthConnect.permissions)) onDone() else note = denied
     }
     val activityLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onDone() else note = denied
+        if (granted) {
+            onDone()
+        } else {
+            note = denied
+            val activity = context as? android.app.Activity
+            blocked = activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACTIVITY_RECOGNITION)
+        }
     }
 
     fun connectHealth() {
@@ -89,6 +98,7 @@ fun ConnectStepsScreen(onBack: (() -> Unit)?, fromSettings: Boolean = false, onD
         when {
             !phone.isAvailable -> connectHealth()
             phone.hasPermission -> onDone()
+            blocked -> com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Permissions)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
                 activityLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
             else -> onDone()

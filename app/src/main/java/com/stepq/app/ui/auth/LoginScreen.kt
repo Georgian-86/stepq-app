@@ -116,8 +116,7 @@ fun LoginScreen(
             OrDivider()
             Spacer(Modifier.height(16.dp))
             GoogleSignInButton(auth, onError = { error = it })
-            Spacer(Modifier.height(12.dp))
-            com.stepq.app.ui.components.AppleSignInButton(auth, onError = { error = it })
+            com.stepq.app.ui.components.AppleSignInButton(auth, onError = { error = it }, spaceAbove = 12.dp)
             Spacer(Modifier.height(24.dp))
         }
         StepqButton("Log in", ::submit, loading = busy)

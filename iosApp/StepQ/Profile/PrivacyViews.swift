@@ -91,11 +91,15 @@ struct HelpView: View {
     var body: some View {
         List {
             Section {
-                Link("Email StepQ support", destination: URL(string: "mailto:\(Legal.supportEmail)")!)
-                Link("Report a problem or a grievance", destination: Legal.grievance)
-                Link("stepq.in", destination: Legal.site)
+                NavigationLink("Write to us") { HelpFormView(topic: .help) }
+                NavigationLink("Report a bug") { HelpFormView(topic: .bug) }
+                NavigationLink("Make a complaint (grievance officer)") { HelpFormView(topic: .grievance) }
             } footer: {
                 Text("We answer within 2 working days, and act on reports of abusive content within 24 hours.")
+            }
+            Section {
+                Link("How complaints are handled", destination: Legal.grievance)
+                Link("stepq.in", destination: Legal.site)
             }
         }
         .navigationTitle("Help and contact")

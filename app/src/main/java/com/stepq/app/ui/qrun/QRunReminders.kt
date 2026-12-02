@@ -57,6 +57,7 @@ object QRunReminders {
 class QRunReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val title = intent.getStringExtra("title") ?: return
+        if (!com.stepq.app.push.NotificationPrefs.isOn(context, context.getString(R.string.notification_channel_default))) return
         val body = "${intent.getStringExtra("place").orEmpty()} at ${intent.getStringExtra("time").orEmpty()}. Have a good walk!"
         val open = PendingIntent.getActivity(
             context,

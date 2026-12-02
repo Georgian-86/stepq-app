@@ -82,6 +82,23 @@ class ProfileRepository(private val client: SupabaseClient?) {
         requireClient().postgrest["profiles"].insert(profile)
     }
 
+    /**
+     * Sends a message to the StepQ team from inside the app (app.submit_support_request).
+     * [topic] is one of [HelpTopic]'s keys; the admin dashboard lists it with the platform and
+     * app version, and nothing else about the device.
+     */
+    suspend fun sendHelpMessage(topic: String, message: String, platform: String, appVersion: String): Result<Unit> = runCatching {
+        requireClient().postgrest.rpc(
+            "submit_support_request",
+            buildJsonObject {
+                put("p_topic", topic)
+                put("p_message", message)
+                put("p_platform", platform)
+                put("p_app_version", appVersion)
+            },
+        )
+    }
+
     /** Logs that I agreed to (or withdrew) a purpose at a policy version, in app.consents. */
     suspend fun recordConsent(purpose: String, version: String, granted: Boolean = true): Result<Unit> = runCatching {
         requireClient().postgrest.rpc(

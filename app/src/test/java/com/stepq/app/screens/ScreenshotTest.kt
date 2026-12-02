@@ -100,6 +100,14 @@ class ScreenshotTest {
             onExport = {}, onPermissions = {}, onAccount = {}, onUnblock = {}, onOpen = {}, onBack = {},
         )
     }
+    @Test fun a26Help() = snap("A26-help") {
+        com.stepq.app.ui.inapp.HelpScreen(com.stepq.app.data.HelpTopic.Bug, null, null, {}, email = "riya@example.com")
+    }
+    @Test fun a26HelpGrievance() = snap("A26-help-grievance") {
+        com.stepq.app.ui.inapp.HelpScreen(com.stepq.app.data.HelpTopic.Grievance, null, null, {}, email = "riya@example.com")
+    }
+    @Test fun a15CommunityRules() = snap("A15-community-rules") { com.stepq.app.ui.community.CommunityRulesPage(false) {} }
+    @Test fun a26Permissions() = snap("A26-permissions") { com.stepq.app.ui.inapp.PermissionsScreen {} }
     @Test fun a08Avatar() = snap("A08-avatar") { AvatarScreen(riya, {}, {}) }
     private fun snapAvatarTab(name: String, tab: String, avatar: AvatarConfig) {
         val vm = OnboardingViewModel().apply { gender = Gender.Female; this.avatar = avatar }

@@ -705,6 +705,55 @@ select pg_temp.expect(app.apply_store_subscription('00000000-0000-0000-0000-0000
   'Sandbox', now() - interval '1 day', now()) = 'pro', 'store: lapsed App Store subscription keeps admin Pro');
 reset role;
 
+-- Help and feedback: a member sends and reads their own; nobody else's. Admins read all.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect(app.submit_support_request('bug', 'The ring did not fill after my walk', 'android', '1.0.0') is not null, 'help: member sends a message');
+select pg_temp.expect_error($$select app.submit_support_request('help', 'short')$$, 'help: message too short');
+select pg_temp.expect_error($$insert into app.support_requests (user_id, topic, message) values (auth.uid(), 'help', 'writing straight to the table')$$, 'help: direct insert');
+select pg_temp.expect((select count(*) from app.support_requests) = 1, 'help: reads own message');
+select pg_temp.expect((select topic from app.support_requests limit 1) = 'bug', 'help: topic kept');
+select pg_temp.expect(jsonb_array_length(app.export_my_data() -> 'help_messages') = 1, 'help: in Download my data');
+select pg_temp.expect_error($$select app.admin_set_support_status((select id from app.support_requests limit 1), 'closed')$$, 'help: member closing a message');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect((select count(*) from app.support_requests) = 0, 'help: can''t read someone else''s message');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.expect((select count(*) from app.support_requests) = 1, 'help: admin reads every message');
+select app.admin_set_support_status((select id from app.support_requests limit 1), 'answered');
+select pg_temp.expect((select status from app.support_requests limit 1) = 'answered', 'help: admin marks it answered');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select app.submit_support_request('help', repeat('Ten chars! ', 1)) from generate_series(1, 11)$$, 'help: more than ten a day');
+reset role;
+
+-- Reported posts: an admin removes one for good, or keeps it and clears the reports.
+insert into app.posts (author, body, status) values ('00000000-0000-0000-0000-00000000000e', 'Reported but fine', 'approved');
+select set_config('test.mod', (select id::text from app.posts where body = 'Reported but fine'), false);
+insert into app.post_reports (post_id, reporter) values
+  (current_setting('test.mod')::uuid, '00000000-0000-0000-0000-00000000000a'),
+  (current_setting('test.mod')::uuid, '00000000-0000-0000-0000-00000000000b'),
+  (current_setting('test.mod')::uuid, '00000000-0000-0000-0000-00000000000c');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect(not exists (select 1 from app.post_cards(array[current_setting('test.mod')::uuid])), 'moderation: three reports hide it');
+select pg_temp.expect_error($$select app.admin_moderate_post(current_setting('test.mod')::uuid, 'keep')$$, 'moderation: member can''t moderate');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select app.admin_moderate_post(current_setting('test.mod')::uuid, 'keep');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect(exists (select 1 from app.post_cards(array[current_setting('test.mod')::uuid])), 'moderation: kept post shows again');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select app.admin_moderate_post(current_setting('test.mod')::uuid, 'remove');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect(not exists (select 1 from app.post_cards(array[current_setting('test.mod')::uuid])), 'moderation: removed post hidden');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.expect(not exists (select 1 from app.post_cards(array[current_setting('test.mod')::uuid])), 'moderation: removed post hidden from its author too');
+reset role;
+
 -- Anonymous (no sign-in) gets nothing at all.
 select set_config('request.jwt.claims', '', false);
 set role anon;
@@ -723,6 +772,8 @@ select pg_temp.expect_error($$select * from app.user_blocks$$, 'anon reading blo
 select pg_temp.expect_error($$select * from app.match_contacts(array['00'])$$, 'anon matching contacts after audit');
 select pg_temp.expect_error($$select * from app.store_subscriptions$$, 'anon reading subscriptions');
 select pg_temp.expect_error($$select app.text_is_allowed('x')$$, 'anon using the word filter');
+select pg_temp.expect_error($$select app.submit_support_request('help', 'hello there friends')$$, 'anon sending a help message');
+select pg_temp.expect_error($$select * from app.support_requests$$, 'anon reading help messages');
 reset role;
 
 \echo 'All RLS checks passed.'
