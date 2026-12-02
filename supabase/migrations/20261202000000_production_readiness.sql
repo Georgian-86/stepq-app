@@ -10,6 +10,11 @@
 --      takes it down for good (kept, hidden, for the records the IT Rules ask for), "keep"
 --      clears the reports so far and puts it back. Reports made after a "keep" count again.
 --   3. "Download my data" includes the member's help messages.
+--   4. Blocking reaches past the community feed. Blocking someone ends any friendship or
+--      pending request between the two of you, and from then on neither of you can send the
+--      other a friend request, a water reminder or a reply, or find the other in search,
+--      suggestions or contacts. Unblocking lifts all of that (the friendship has to be asked
+--      for again).
 --
 -- Additive and safe to re-run. Doesn't change any existing row.
 
@@ -256,3 +261,131 @@ end
 $$;
 revoke all on function app.export_my_data() from public, anon;
 grant execute on function app.export_my_data() to authenticated;
+
+-- ---------------------------------------------------------------- 4. Blocking, everywhere
+-- A new block ends the friendship (or request) between the two people.
+create or replace function app.end_friendship_on_block() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from app.friendships f
+  where (f.requester = new.blocker and f.addressee = new.blocked)
+     or (f.requester = new.blocked and f.addressee = new.blocker);
+  return new;
+end
+$$;
+revoke all on function app.end_friendship_on_block() from public, anon, authenticated;
+drop trigger if exists user_blocks_end_friendship on app.user_blocks;
+create trigger user_blocks_end_friendship after insert on app.user_blocks
+  for each row execute function app.end_friendship_on_block();
+
+-- No friend requests, water reminders or replies between people when either blocked the other.
+create or replace function app.refuse_if_blocked() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  a uuid;
+  b uuid;
+begin
+  if tg_table_name = 'friendships' then
+    a := new.requester; b := new.addressee;
+  elsif tg_table_name = 'water_reminders' then
+    a := new.from_user; b := new.to_user;
+  elsif tg_table_name = 'posts' then
+    if new.parent_id is null then
+      return new;
+    end if;
+    a := new.author;
+    select p.author into b from app.posts p where p.id = new.parent_id;
+  end if;
+  if a is not null and b is not null and app.is_blocked(a, b) then
+    raise exception '%', case tg_table_name
+        when 'posts' then 'You can''t reply to this post.'
+        else 'You can''t do that with this person.'
+      end using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+revoke all on function app.refuse_if_blocked() from public, anon, authenticated;
+drop trigger if exists friendships_refuse_blocked on app.friendships;
+create trigger friendships_refuse_blocked before insert on app.friendships
+  for each row execute function app.refuse_if_blocked();
+drop trigger if exists water_reminders_refuse_blocked on app.water_reminders;
+create trigger water_reminders_refuse_blocked before insert on app.water_reminders
+  for each row execute function app.refuse_if_blocked();
+drop trigger if exists posts_refuse_blocked_reply on app.posts;
+create trigger posts_refuse_blocked_reply before insert on app.posts
+  for each row execute function app.refuse_if_blocked();
+
+-- Search, suggestions and contacts leave out anyone on either side of a block.
+create or replace function app.find_by_username(name text)
+returns table (id uuid, display_name text, username text, avatar jsonb)
+language sql stable security definer set search_path = ''
+as $$
+  select p.id, p.display_name, p.username, p.avatar
+  from app.profiles p
+  where auth.uid() is not null and lower(p.username) = lower(name)
+    and not app.is_blocked(auth.uid(), p.id)
+$$;
+
+create or replace function app.search_people(q text)
+returns table (id uuid, display_name text, username text, avatar jsonb, mutual bigint)
+language sql stable security definer set search_path = ''
+as $$
+  with term as (
+    select replace(replace(replace(lower(trim(both from ltrim(trim(q), '@'))), '\', '\\'), '%', '\%'), '_', '\_') as t
+  ), mine as (
+    select case when f.requester = auth.uid() then f.addressee else f.requester end as friend
+    from app.friendships f
+    where f.status = 'accepted' and auth.uid() in (f.requester, f.addressee)
+  )
+  select p.id, p.display_name, p.username, p.avatar,
+         (select count(*) from app.friendships f2
+           where f2.status = 'accepted'
+             and ((f2.requester = p.id and f2.addressee in (select friend from mine))
+               or (f2.addressee = p.id and f2.requester in (select friend from mine)))) as mutual
+  from app.profiles p, term
+  where auth.uid() is not null
+    and length(term.t) >= 2
+    and p.id <> auth.uid()
+    and not app.is_blocked(auth.uid(), p.id)
+    and (lower(p.username) like term.t || '%'
+         or lower(p.display_name) like term.t || '%'
+         or lower(p.display_name) like '% ' || term.t || '%')
+  order by (lower(p.username) = replace(term.t, '\', '')) desc,
+           (lower(p.username) like term.t || '%') desc,
+           mutual desc, p.display_name
+  limit 20
+$$;
+
+create or replace function app.people_you_may_know()
+returns table (id uuid, display_name text, username text, avatar jsonb, mutual bigint)
+language sql stable security definer set search_path = ''
+as $$
+  with mine as (
+    select case when f.requester = auth.uid() then f.addressee else f.requester end as friend
+    from app.friendships f
+    where f.status = 'accepted' and auth.uid() in (f.requester, f.addressee)
+  ), theirs as (
+    select case when f.requester = m.friend then f.addressee else f.requester end as person
+    from mine m
+    join app.friendships f on f.status = 'accepted' and m.friend in (f.requester, f.addressee)
+  )
+  select p.id, p.display_name, p.username, p.avatar, count(*) as mutual
+  from theirs t
+  join app.profiles p on p.id = t.person
+  where auth.uid() is not null
+    and t.person <> auth.uid()
+    and not app.is_blocked(auth.uid(), t.person)
+    and not exists (
+      select 1 from app.friendships x
+      where (x.requester = auth.uid() and x.addressee = t.person)
+         or (x.addressee = auth.uid() and x.requester = t.person)
+    )
+  group by p.id, p.display_name, p.username, p.avatar
+  order by count(*) desc, p.display_name
+  limit 20
+$$;
+revoke all on function app.find_by_username(text), app.search_people(text), app.people_you_may_know() from public, anon;
+grant execute on function app.find_by_username(text), app.search_people(text), app.people_you_may_know() to authenticated;

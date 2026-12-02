@@ -41,7 +41,10 @@ struct WelcomeView: View {
                         Button {
                             Task { await google() }
                         } label: {
-                            Label("Continue with Google", systemImage: "globe")
+                            HStack(spacing: 10) {
+                                Image("google-g").resizable().frame(width: 20, height: 20).accessibilityHidden(true)
+                                Text("Continue with Google")
+                            }
                         }
                         .buttonStyle(SecondaryButtonStyle())
                         .disabled(busy)

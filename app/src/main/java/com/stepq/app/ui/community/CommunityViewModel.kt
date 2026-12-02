@@ -286,6 +286,7 @@ fun postErrorMessage(e: Throwable): String {
         "That post was deleted",
         "Finish setting up your profile",
         "Only today's steps",
+        "You can't reply to this post",
     ).firstOrNull { m.contains(it) }?.let { key ->
         Regex("""${Regex.escape(key)}[^"\n]*""").find(m)?.value?.trim() ?: key
     } ?: "Couldn't post right now. Check your connection and try again."

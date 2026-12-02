@@ -186,6 +186,17 @@ class FriendsRepository(
         }
     }
 
+    /**
+     * Blocks [otherId]. The database also ends our friendship or request, and stops requests,
+     * water reminders and replies between us until I unblock (Profile, Privacy and data).
+     */
+    suspend fun block(myId: String, otherId: String): Result<Unit> = runCatching {
+        db()["user_blocks"].upsert(buildJsonObject { put("blocker", myId); put("blocked", otherId) }) {
+            onConflict = "blocker,blocked"
+            ignoreDuplicates = true
+        }
+    }
+
     /** Declines a request, cancels one I sent, or unfriends: the row goes either way. */
     suspend fun remove(myId: String, otherId: String): Result<Unit> = runCatching {
         db()["friendships"].delete {

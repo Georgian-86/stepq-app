@@ -1,5 +1,6 @@
 package com.stepq.app.ui.profile
 
+import com.stepq.app.ui.components.BackArrow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -196,7 +197,7 @@ fun EditGoalScreen(current: Int, saving: Boolean, onSave: (Int) -> Unit, onBack:
     var goal by rememberSaveable { mutableIntStateOf(pending ?: current) }
     Column(Modifier.fillMaxSize().background(StepqColors.White).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(4.dp))
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink) }
+        BackArrow(onBack)
         Text("Daily goal", style = StepqType.Title, color = StepqColors.Ink)
         Spacer(Modifier.height(6.dp))
         Text("Each day you reach it, your StepQ score goes up by 1.", style = StepqType.Body, color = StepqColors.Muted)

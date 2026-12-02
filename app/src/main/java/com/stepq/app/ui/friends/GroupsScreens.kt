@@ -1,5 +1,6 @@
 package com.stepq.app.ui.friends
 
+import com.stepq.app.ui.components.BackArrow
 import com.stepq.app.ui.components.appear
 import android.content.Context
 import android.content.Intent
@@ -169,9 +170,7 @@ private fun AvatarStack(people: List<PersonSummary>) {
 
 @Composable
 private fun BackBar(onBack: () -> Unit) {
-    IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink)
-    }
+    BackArrow(onBack)
 }
 
 /** A16: name the group and tick friends to add. */

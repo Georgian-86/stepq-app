@@ -244,7 +244,7 @@ class ScreenshotTest {
             Triple(p("d", "Sana", "sana.s", 1, 3, 4), 4300, 3300),
             Triple(p("e", "Dev", "dev_on_foot", 5, 1, 0), 3050, 2300),
         ).map { (person, steps, m) -> com.stepq.app.data.FriendToday(person, steps, m, isMe = person.id == "me") }
-        com.stepq.app.data.FriendsData(me, board, emptyList(), emptySet(), emptySet(), remindersLeft = 5)
+        com.stepq.app.data.FriendsData(me, board, emptyList(), emptySet(), emptySet(), remindersLeft = 3)
     }
 
     @Composable
@@ -267,11 +267,16 @@ class ScreenshotTest {
         friends(com.stepq.app.ui.friends.FriendsUiState(loading = false, data = friendsData))
     }
 
+    @Test fun a13FriendOptions() = snap("A13-friend-options") {
+        friends(com.stepq.app.ui.friends.FriendsUiState(loading = false, data = friendsData))
+        com.stepq.app.ui.friends.FriendOptionsSheet(friendsData.board.first { !it.isMe }.person, isFriend = true, {}, {}, {})
+    }
+
     @Test fun a14ReminderSent() = snap("A14-reminder-sent") {
         friends(
             com.stepq.app.ui.friends.FriendsUiState(
                 loading = false,
-                data = friendsData.copy(remindedToday = setOf("b"), remindersLeft = 4),
+                data = friendsData.copy(remindedToday = setOf("b"), remindersLeft = 2),
                 toast = com.stepq.app.ui.friends.reminderSentMessage("Meera", 4),
             ),
         )

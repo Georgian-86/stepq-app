@@ -1,0 +1,65 @@
+package com.stepq.app.ui.components
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.stepq.app.ui.theme.StepqColors
+
+/**
+ * The back arrow at the top of a page, drawn so the arrow itself lines up with the page's
+ * text below it rather than sitting inside the button's padding. The 48dp tap area stays.
+ */
+@Composable
+fun BackArrow(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = StepqColors.Ink,
+    chevron: Boolean = false,
+) {
+    val icon: ImageVector = if (chevron) Icons.AutoMirrored.Filled.ArrowBackIos else Icons.AutoMirrored.Outlined.ArrowBack
+    // The 48dp button puts the 24dp icon 12dp in, and the glyph has its own margin inside the icon.
+    val inset: Dp = if (chevron) 12.dp else 15.dp
+    IconButton(onClick = onBack, modifier = modifier.pullStart(inset)) {
+        Icon(icon, contentDescription = "Back", tint = tint)
+    }
+}
+
+/**
+ * Pulls a padded control (icon or text button) [by] towards the start edge, so what it draws
+ * lines up with the text around it. Its touch area is unchanged.
+ */
+@Composable
+fun Modifier.pullStart(by: Dp): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shift = by.roundToPx()
+        layout((placeable.width - shift).coerceAtLeast(0), placeable.height) {
+            placeable.place(if (rtl) 0 else -shift, 0)
+        }
+    }
+}
+
+/** Like [pullStart], towards the end edge: for a text button set against the right margin. */
+@Composable
+fun Modifier.pullEnd(by: Dp): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shift = by.roundToPx()
+        layout((placeable.width - shift).coerceAtLeast(0), placeable.height) {
+            placeable.place(if (rtl) -shift else 0, 0)
+        }
+    }
+}

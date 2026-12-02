@@ -1,5 +1,6 @@
 package com.stepq.app.ui.components
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +55,13 @@ fun GoogleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifi
                 )
             }
         }
-    }, style = StepqButtonStyle.Outline, loading = busy, modifier = modifier)
+    }, style = StepqButtonStyle.Outline, loading = busy, modifier = modifier, leading = {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.stepq.app.R.drawable.ic_google),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
+    })
 }
 
 /**

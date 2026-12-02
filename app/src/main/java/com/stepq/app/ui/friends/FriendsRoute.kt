@@ -138,6 +138,8 @@ fun FriendsRoute(
                         onAccept = vm::accept,
                         onDecline = vm::decline,
                         onAddFriend = { adding = true },
+                        onUnfriend = vm::unfriend,
+                        onBlock = vm::block,
                     )
                     FriendsSection.Streaks -> if (homeRepo != null) {
                         com.stepq.app.ui.home.StreaksSection(homeRepo, onAddFriend = { adding = true })

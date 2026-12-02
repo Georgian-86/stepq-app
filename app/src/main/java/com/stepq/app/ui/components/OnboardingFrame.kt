@@ -73,9 +73,7 @@ fun OnboardingFrame(
     ) {
         Box(Modifier.height(56.dp), contentAlignment = Alignment.CenterStart) {
             if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.padding(start = 0.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBackIos, contentDescription = "Back", tint = StepqColors.Ink)
-                }
+                BackArrow(onBack, chevron = true)
             }
         }
         if (step != null) StepProgress(step)

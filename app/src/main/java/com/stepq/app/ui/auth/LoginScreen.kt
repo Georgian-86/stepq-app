@@ -1,5 +1,7 @@
 package com.stepq.app.ui.auth
 
+import com.stepq.app.ui.components.pullEnd
+import com.stepq.app.ui.components.BackArrow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,9 +89,7 @@ fun LoginScreen(
             .imePadding()
             .padding(horizontal = 24.dp),
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(top = 8.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, contentDescription = "Back", tint = StepqColors.Ink)
-        }
+        BackArrow(onBack, Modifier.padding(top = 8.dp), chevron = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(12.dp))
             Text("Welcome back", style = StepqType.Title, color = StepqColors.Ink)
@@ -107,7 +107,7 @@ fun LoginScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             )
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                StepqTextLink("Forgot password?", onForgotPassword)
+                StepqTextLink("Forgot password?", onForgotPassword, Modifier.pullEnd(12.dp))
             }
             error?.let {
                 Text(it, style = StepqType.Small, color = StepqColors.TomatoText, modifier = Modifier.padding(vertical = 4.dp))

@@ -1,5 +1,6 @@
 package com.stepq.app.ui.auth
 
+import com.stepq.app.ui.components.BackArrow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -67,9 +68,7 @@ fun ForgotPasswordScreen(auth: AuthRepository?, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(StepqColors.White).safeDrawingPadding().imePadding().padding(horizontal = 24.dp),
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(top = 8.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBackIos, contentDescription = "Back", tint = StepqColors.Ink)
-        }
+        BackArrow(onBack, Modifier.padding(top = 8.dp), chevron = true)
         val sent = sentTo
         if (sent == null) {
             Column(Modifier.weight(1f)) {

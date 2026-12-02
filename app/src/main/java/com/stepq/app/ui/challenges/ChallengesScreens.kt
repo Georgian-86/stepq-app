@@ -1,5 +1,7 @@
 package com.stepq.app.ui.challenges
 
+import com.stepq.app.ui.components.pullStart
+import com.stepq.app.ui.components.BackArrow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import com.stepq.app.ui.components.appear
@@ -377,7 +379,7 @@ fun ChallengeDetailScreen(card: ChallengeCard, joining: Boolean, onJoin: () -> U
     Column(Modifier.fillMaxSize().background(StepqColors.White).statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(4.dp))
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink) }
+            BackArrow(onBack)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(StepqDimens.RadiusL)).background(StepqColors.MangoSoft).padding(20.dp),
             ) {
@@ -410,6 +412,7 @@ fun ChallengeDetailScreen(card: ChallengeCard, joining: Boolean, onJoin: () -> U
             com.stepq.app.ui.components.StepqTextLink(
                 "Official rules",
                 { com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Web(com.stepq.app.ui.components.Legal.CHALLENGE_RULES_URL)) },
+                modifier = Modifier.pullStart(12.dp),
             )
             if (card.myJoinedAt != null) {
                 Spacer(Modifier.height(16.dp))

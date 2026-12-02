@@ -1,5 +1,6 @@
 package com.stepq.app.ui.profile
 
+import com.stepq.app.ui.components.BackArrow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,9 +81,7 @@ fun SettingsPage(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(4.dp))
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink)
-                }
+                BackArrow(onBack)
             } else {
                 Spacer(Modifier.height(44.dp))
             }

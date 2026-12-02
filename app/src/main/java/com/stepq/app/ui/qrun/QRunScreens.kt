@@ -1,5 +1,6 @@
 package com.stepq.app.ui.qrun
 
+import com.stepq.app.ui.components.BackArrow
 import com.stepq.app.ui.components.appear
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -690,9 +691,7 @@ fun QRunPlanner(
             .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(4.dp))
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink)
-        }
+        BackArrow(onBack)
         if (banner != null) {
             Row(
                 Modifier

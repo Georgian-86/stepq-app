@@ -1,5 +1,6 @@
 package com.stepq.app.ui.home
 
+import com.stepq.app.ui.components.BackArrow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -91,9 +92,7 @@ fun StreaksScreen(
         ) {
             if (showHeader) {
                 Spacer(Modifier.height(4.dp))
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink)
-                }
+                BackArrow(onBack)
                 Text("Streaks", style = StepqType.Title, color = StepqColors.Ink)
             }
             Spacer(Modifier.height(12.dp))

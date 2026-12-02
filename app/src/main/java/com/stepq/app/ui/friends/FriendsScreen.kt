@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,7 +115,18 @@ fun FriendsList(
     onAccept: (PersonSummary) -> Unit,
     onDecline: (PersonSummary) -> Unit,
     onAddFriend: () -> Unit,
+    onUnfriend: (PersonSummary) -> Unit = {},
+    onBlock: (PersonSummary) -> Unit = {},
 ) {
+    // Tapping a friend (or someone asking to be one) opens Remove friend and Block.
+    var options by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val optionsFor = options?.let { id ->
+        state.data?.board?.firstOrNull { it.person.id == id && !it.isMe }?.person?.let { it to true }
+            ?: state.data?.requests?.firstOrNull { it.id == id }?.let { it to false }
+    }
+    optionsFor?.let { (person, isFriend) ->
+        FriendOptionsSheet(person, isFriend, onUnfriend = { onUnfriend(person) }, onBlock = { onBlock(person) }, onDismiss = { options = null })
+    }
     PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -136,7 +151,7 @@ fun FriendsList(
                     if (data.requests.isNotEmpty()) {
                         Spacer(Modifier.height(20.dp))
                         SectionLabel("Friend requests")
-                        data.requests.forEachIndexed { i, r -> Box(Modifier.appear(i)) { RequestRow(r, onAccept, onDecline) } }
+                        data.requests.forEachIndexed { i, r -> Box(Modifier.appear(i)) { RequestRow(r, onAccept, onDecline, onOptions = { options = r.id }) } }
                     }
                     Spacer(Modifier.height(20.dp))
                     SectionLabel("Today's steps")
@@ -149,6 +164,7 @@ fun FriendsList(
                             reminded = row.person.id in data.remindedToday,
                             sending = row.person.id in state.sending,
                             onRemind = { onRemind(row.person) },
+                            onOptions = { options = row.person.id },
                         )
                     }
                     if (data.board.size <= 1) {
@@ -178,12 +194,27 @@ private fun WaterBanner(text: String) {
 }
 
 @Composable
-private fun BoardRow(rank: Int, row: FriendToday, reminded: Boolean, sending: Boolean, modifier: Modifier = Modifier, onRemind: () -> Unit) {
+private fun BoardRow(
+    rank: Int,
+    row: FriendToday,
+    reminded: Boolean,
+    sending: Boolean,
+    modifier: Modifier = Modifier,
+    onOptions: () -> Unit = {},
+    onRemind: () -> Unit,
+) {
     Row(
         modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
             .clip(RoundedCornerShape(StepqDimens.RadiusS))
+            .then(
+                if (row.isMe) Modifier else Modifier.clickable(
+                    role = Role.Button,
+                    onClickLabel = "Options for ${row.person.displayName}",
+                    onClick = onOptions,
+                ),
+            )
             .background(if (row.isMe) StepqColors.Mint else StepqColors.White)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -245,12 +276,18 @@ private fun WaterButton(name: String, reminded: Boolean, sending: Boolean, onCli
 }
 
 @Composable
-private fun RequestRow(person: PersonSummary, onAccept: (PersonSummary) -> Unit, onDecline: (PersonSummary) -> Unit) {
+private fun RequestRow(
+    person: PersonSummary,
+    onAccept: (PersonSummary) -> Unit,
+    onDecline: (PersonSummary) -> Unit,
+    onOptions: () -> Unit = {},
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
             .clip(RoundedCornerShape(StepqDimens.RadiusS))
+            .clickable(role = Role.Button, onClickLabel = "Options for ${person.displayName}", onClick = onOptions)
             .background(StepqColors.Page)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -315,5 +352,64 @@ fun SectionComingSoon(title: String, body: String) {
         Text(title, style = StepqType.Heading, color = StepqColors.Ink)
         Spacer(Modifier.height(6.dp))
         Text(body, style = StepqType.Body, color = StepqColors.Muted, textAlign = TextAlign.Center)
+    }
+}
+
+/** A friend's options: remove them, or block them. Each asks for a second tap to confirm. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FriendOptionsSheet(
+    person: PersonSummary,
+    isFriend: Boolean,
+    onUnfriend: () -> Unit,
+    onBlock: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirmRemove by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var confirmBlock by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = StepqColors.White) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
+                com.stepq.app.ui.components.PersonAvatar(person.avatar, 44.dp, person.id)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(person.displayName, style = StepqType.Heading, color = StepqColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (person.username.isNotEmpty()) Text("@${person.username}", style = StepqType.Small, color = StepqColors.Muted)
+                }
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(StepqDimens.RadiusM)).background(StepqColors.Mint)) {
+                if (isFriend) {
+                    OptionRow(
+                        Icons.Outlined.PersonRemove,
+                        if (confirmRemove) "Tap again to remove ${person.displayName.firstName()}" else "Remove friend",
+                    ) { if (confirmRemove) { onUnfriend(); onDismiss() } else confirmRemove = true }
+                }
+                OptionRow(
+                    Icons.Outlined.Block,
+                    if (confirmBlock) "Tap again to block @${person.username}" else "Block @${person.username}",
+                ) { if (confirmBlock) { onBlock(); onDismiss() } else confirmBlock = true }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (isFriend) {
+                    "Removing ends your friendship. Blocking also stops their requests, reminders and replies, and hides you from each other. They aren't told either way."
+                } else {
+                    "Blocking stops their requests, reminders and replies, and hides you from each other. They aren't told."
+                },
+                style = StepqType.Small,
+                color = StepqColors.Muted,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = StepqType.BodyStrong, color = StepqColors.TomatoText, modifier = Modifier.weight(1f))
+        Icon(icon, contentDescription = null, tint = StepqColors.TomatoText, modifier = Modifier.size(20.dp))
     }
 }
