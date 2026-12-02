@@ -32,6 +32,8 @@ class StepqMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val push = PushMessage.from(message.data, message.notification?.title, message.notification?.body) ?: return
+        // Turned off in Profile → Notifications.
+        if (!NotificationPrefs.isOn(this, push.channel)) return
         // onMessageReceived runs on a background thread with ~20 s to finish: room to fetch a picture.
         val picture = push.image?.let(::download)
         val intent = PendingIntent.getActivity(

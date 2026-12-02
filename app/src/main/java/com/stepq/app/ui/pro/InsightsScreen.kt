@@ -1,5 +1,6 @@
 package com.stepq.app.ui.pro
 
+import com.stepq.app.ui.components.BackArrow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -98,7 +99,7 @@ fun InsightsScreen(
     ) {
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink) }
+            BackArrow(onBack)
             Text("Insights", style = StepqType.Title, color = StepqColors.Ink)
         }
         Spacer(Modifier.height(10.dp))

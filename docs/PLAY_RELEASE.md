@@ -16,7 +16,7 @@ The checklist for the first production release. Not legal advice.
 
 ## 2. Supabase
 - Run every file in `supabase/migrations/` that isn't live yet, in order, ending with
-  `20261127000000_launch_audit.sql`.
+  `20261202000000_production_readiness.sql` (help messages and moderation of reported posts).
 - Authentication → URL configuration: `stepq://auth-callback` in Redirect URLs. The app uses the PKCE
   flow, so email links must be opened on the phone that asked for them.
 - Schedule the retention jobs (project files: `20261124010000_retention_jobs_REVIEW_FIRST.sql`) once reviewed.
@@ -52,7 +52,12 @@ All data is encrypted in transit. Users can request deletion. No data is sold or
 
 Processors (Supabase, Google Firebase) count as "service providers", not sharing.
 
+### Moderation (Play user-generated content policy)
+- People agree to the community rules before the feed opens (Friends → Community), and every post has Report and Block.
+- Check stepq.in/admin → **Moderation** every day: reported posts (Remove / Keep) and help messages from the app.
+
 ### Sensitive permissions
+- Profile → Privacy and data → **Permissions and notifications** lists every permission with an on/off switch, and which notifications StepQ shows.
 - `READ_CONTACTS`: only after the person taps "Find contacts" on a screen that explains it.
 - `ACCESS_COARSE_LOCATION`: foreground only, on the QRun tab.
 - `ACTIVITY_RECOGNITION`: the phone's step counter.

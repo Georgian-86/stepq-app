@@ -30,13 +30,7 @@ fun CheckEmailScreen(email: String, onLogIn: () -> Unit, onBack: () -> Unit = on
         Modifier.fillMaxSize().background(StepqColors.White).safeDrawingPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
-            androidx.compose.material3.Icon(
-                androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBackIos,
-                contentDescription = "Back",
-                tint = StepqColors.Ink,
-            )
-        }
+        com.stepq.app.ui.components.BackArrow(onBack, Modifier.align(Alignment.Start), chevron = true)
         Spacer(Modifier.weight(1f))
         Image(painterResource(R.drawable.piko_cheer), contentDescription = null, Modifier.size(120.dp))
         Spacer(Modifier.height(16.dp))

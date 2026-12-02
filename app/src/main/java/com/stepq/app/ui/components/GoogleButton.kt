@@ -1,6 +1,11 @@
 package com.stepq.app.ui.components
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,12 +55,25 @@ fun GoogleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifi
                 )
             }
         }
-    }, style = StepqButtonStyle.Outline, loading = busy, modifier = modifier)
+    }, style = StepqButtonStyle.Outline, loading = busy, modifier = modifier, leading = {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.stepq.app.R.drawable.ic_google),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
+    })
 }
 
-/** "Continue with Apple": opens Apple's sign-in page; the app picks the session up when it returns. */
+/**
+ * "Continue with Apple": opens Apple's sign-in page; the app picks the session up when it
+ * returns. Shows only when Apple sign-in is switched on in Supabase, with [spaceAbove] above it.
+ */
 @Composable
-fun AppleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun AppleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifier: Modifier = Modifier, spaceAbove: androidx.compose.ui.unit.Dp = 0.dp) {
+    val providers by com.stepq.app.data.SignInProviders.state.collectAsState()
+    LaunchedEffect(Unit) { com.stepq.app.data.SignInProviders.load() }
+    if (providers?.apple != true) return
+    androidx.compose.foundation.layout.Spacer(Modifier.height(spaceAbove))
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     StepqButton("Continue with Apple", {

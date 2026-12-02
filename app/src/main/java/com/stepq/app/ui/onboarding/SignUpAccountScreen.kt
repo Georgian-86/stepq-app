@@ -88,8 +88,7 @@ fun SignUpAccountScreen(
         },
     ) {
         GoogleSignInButton(auth, onError = { error = it })
-        Spacer(Modifier.height(12.dp))
-        com.stepq.app.ui.components.AppleSignInButton(auth, onError = { error = it })
+        com.stepq.app.ui.components.AppleSignInButton(auth, onError = { error = it }, spaceAbove = 12.dp)
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HorizontalDivider(Modifier.weight(1f), color = StepqColors.Line)

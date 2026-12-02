@@ -167,7 +167,7 @@ class FriendsViewModel(private val repo: FriendsRepository) : ViewModel() {
                         )
                     }
                 }
-                .onFailure { _state.update { it.copy(toast = "Couldn't send the request. Try again.") } }
+                .onFailure { e -> _state.update { it.copy(toast = com.stepq.app.data.databaseMessage(e, "Couldn't send the request. Try again.")) } }
         }
     }
 
@@ -180,6 +180,47 @@ class FriendsViewModel(private val repo: FriendsRepository) : ViewModel() {
                     refresh()
                 }
                 .onFailure { _state.update { it.copy(toast = "Couldn't accept. Try again.") } }
+        }
+    }
+
+    /** Ends a friendship. Either of us can send a new request later. */
+    fun unfriend(person: PersonSummary) {
+        val data = _state.value.data ?: return
+        viewModelScope.launch {
+            repo.remove(data.me.id, person.id)
+                .onSuccess {
+                    _state.update { s ->
+                        s.copy(
+                            data = s.data?.let { d -> d.copy(board = d.board.filterNot { it.person.id == person.id }) },
+                            toast = "Removed ${person.displayName.firstName()} from your friends.",
+                        )
+                    }
+                    refresh()
+                }
+                .onFailure { _state.update { it.copy(toast = "Couldn't remove ${person.displayName.firstName()}. Try again.") } }
+        }
+    }
+
+    /** Blocks someone: they leave my friends, requests and community, and can't reach me. */
+    fun block(person: PersonSummary) {
+        val data = _state.value.data ?: return
+        viewModelScope.launch {
+            repo.block(data.me.id, person.id)
+                .onSuccess {
+                    _state.update { s ->
+                        s.copy(
+                            data = s.data?.let { d ->
+                                d.copy(
+                                    board = d.board.filterNot { it.person.id == person.id },
+                                    requests = d.requests.filterNot { it.id == person.id },
+                                )
+                            },
+                            toast = "Blocked @${person.username}. Unblock in Profile, Privacy and data.",
+                        )
+                    }
+                    refresh()
+                }
+                .onFailure { _state.update { it.copy(toast = "Couldn't block. Try again.") } }
         }
     }
 

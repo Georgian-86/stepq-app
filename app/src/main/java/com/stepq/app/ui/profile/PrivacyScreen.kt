@@ -63,7 +63,7 @@ fun PrivacyScreen(
             Divider()
             Item(Icons.Outlined.ManageAccounts, "Correct or delete", "Edit your profile, or delete your account under Account", onClick = onAccount)
             Divider()
-            Item(Icons.Outlined.Tune, "App permissions", "Stop StepQ reading steps, contacts or location at any time", onClick = onPermissions)
+            Item(Icons.Outlined.Tune, "Permissions and notifications", "Turn step counting, contacts, location or notifications on or off", onClick = onPermissions)
         }
         Spacer(Modifier.height(24.dp))
         SectionLabel("Blocked accounts")
@@ -93,10 +93,12 @@ fun PrivacyScreen(
             Divider()
             Item(Icons.Outlined.Description, "Terms of use and community rules", null) { onOpen(com.stepq.app.ui.components.Legal.TERMS_URL) }
             Divider()
-            Item(Icons.Outlined.Gavel, "Grievance officer", "Complaints about your data or a post, answered within the legal time limits") { onOpen(com.stepq.app.ui.components.Legal.GRIEVANCE_URL) }
+            Item(Icons.Outlined.Gavel, "Make a complaint", "To StepQ's Grievance Officer, about your data or a post. Answered within the legal time limits") {
+                com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Help(com.stepq.app.data.HelpTopic.Grievance))
+            }
             Divider()
-            Item(Icons.Outlined.SupportAgent, "Email us", com.stepq.app.ui.components.Legal.SUPPORT_EMAIL) {
-                onOpen("mailto:${com.stepq.app.ui.components.Legal.SUPPORT_EMAIL}?subject=" + android.net.Uri.encode("My StepQ data"))
+            Item(Icons.Outlined.SupportAgent, "Write to us", "Questions or requests about your data, answered by email") {
+                com.stepq.app.ui.inapp.InApp.open(com.stepq.app.ui.inapp.InApp.Page.Help(com.stepq.app.data.HelpTopic.Privacy))
             }
         }
     }

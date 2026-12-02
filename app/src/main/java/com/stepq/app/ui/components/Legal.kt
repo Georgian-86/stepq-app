@@ -41,6 +41,7 @@ object Legal {
     const val TERMS_URL = "https://stepq.in/terms"
     const val GRIEVANCE_URL = "https://stepq.in/grievance"
     const val COMMUNITY_RULES_URL = "https://stepq.in/terms#community-rules"
+    const val CHALLENGE_RULES_URL = "https://stepq.in/terms#challenges-and-rewards"
     const val SUPPORT_EMAIL = "connect@stepq.in"
     // Until a dedicated grievance@ mailbox exists, grievances go to the main inbox.
     const val GRIEVANCE_EMAIL = "connect@stepq.in"

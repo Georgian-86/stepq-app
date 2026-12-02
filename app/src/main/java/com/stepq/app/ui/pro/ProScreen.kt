@@ -1,5 +1,6 @@
 package com.stepq.app.ui.pro
 
+import com.stepq.app.ui.components.BackArrow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -93,7 +94,7 @@ fun ProScreen(
     ) {
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = StepqColors.Ink) }
+            BackArrow(onBack)
             Text("StepQ Pro", style = StepqType.Title, color = StepqColors.Ink)
         }
         Spacer(Modifier.height(10.dp))

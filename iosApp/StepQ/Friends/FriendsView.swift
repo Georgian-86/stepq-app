@@ -10,6 +10,7 @@ struct FriendsView: View {
     @State private var notice: String?
     @State private var adding = false
     @State private var confirmRemove: PersonSummary?
+    @State private var confirmBlock: PersonSummary?
     private let seeded: Bool
 
     init(seed: FriendsData? = nil) {
@@ -42,6 +43,13 @@ struct FriendsView: View {
             } message: { p in
                 Text("Your streak with \(p.displayName) ends, and you'll stop seeing each other's steps.")
             }
+            .confirmationDialog("Block @\(confirmBlock?.username ?? "")?", isPresented: Binding(get: { confirmBlock != nil }, set: { if !$0 { confirmBlock = nil } }), presenting: confirmBlock) { p in
+                Button("Block \(p.displayName)", role: .destructive) {
+                    Task { await act(success: "Blocked @\(p.username). Unblock in Profile, Privacy and data.") { try await model.api.blockUser(userId: p.id) } }
+                }
+            } message: { _ in
+                Text("Blocking ends your friendship and stops their requests, reminders and replies. You won't see each other in search or the community. They aren't told.")
+            }
             .task { await load() }
             .refreshable { await load() }
         }
@@ -66,6 +74,9 @@ struct FriendsView: View {
                                 .buttonStyle(.borderedProminent).tint(Palette.deep)
                             Button("Decline") { Task { await act { try await model.api.removeFriend(otherId: p.id) } } }
                                 .buttonStyle(.bordered)
+                        }
+                        .swipeActions {
+                            Button("Block", role: .destructive) { confirmBlock = p }
                         }
                     }
                 }
@@ -100,6 +111,7 @@ struct FriendsView: View {
                     .swipeActions {
                         if !row.isMe {
                             Button("Remove", role: .destructive) { confirmRemove = row.person }
+                            Button("Block") { confirmBlock = row.person }.tint(Palette.ink)
                         }
                     }
                 }

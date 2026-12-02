@@ -15,6 +15,15 @@ import com.stepq.app.data.Supabase
 import com.stepq.app.debug.CrashLog
 import com.stepq.app.debug.CrashReportScreen
 import com.stepq.app.ui.StepqNavHost
+import com.stepq.app.ui.inapp.InAppHost
+import com.stepq.app.ui.inapp.InAppUriHandler
+import com.stepq.app.ui.inapp.InAppWebPage
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import com.stepq.app.ui.theme.StepqTheme
 import io.github.jan.supabase.auth.handleDeeplinks
 
@@ -22,15 +31,17 @@ class MainActivity : ComponentActivity() {
     /**
      * Health Connect (and Android's permission manager) open the app with these actions to ask
      * why it wants health data. Google Play requires the answer to be the privacy policy, so
-     * open its health-data section and close.
+     * show its health-data section inside StepQ, and close when it's closed.
      */
     private fun showsPrivacyPolicyOnly(intent: Intent?): Boolean {
         val action = intent?.action ?: return false
         if (action != "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" && action != "android.intent.action.VIEW_PERMISSION_USAGE") return false
-        runCatching {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(com.stepq.app.ui.components.Legal.HEALTH_DATA_URL)))
+        enableEdgeToEdge()
+        setContent {
+            StepqTheme {
+                InAppWebPage(com.stepq.app.ui.components.Legal.HEALTH_DATA_URL, onClose = { finish() })
+            }
         }
-        finish()
         return true
     }
 
@@ -46,14 +57,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             var crash by remember { mutableStateOf(lastCrash) }
             StepqTheme {
-                val report = crash
-                if (report != null) {
-                    CrashReportScreen(report) {
-                        CrashLog.clear(this)
-                        crash = null
+                // Links in text (Terms, Privacy) open inside the app, like every other link.
+                val context = LocalContext.current
+                val links = remember(context) { InAppUriHandler(context) }
+                CompositionLocalProvider(LocalUriHandler provides links) {
+                    Box(Modifier.fillMaxSize()) {
+                        val report = crash
+                        if (report != null) {
+                            CrashReportScreen(report) {
+                                CrashLog.clear(this@MainActivity)
+                                crash = null
+                            }
+                        } else {
+                            StepqNavHost(app.auth, app.profiles, app.home, app.friends, app.groups, app.challenges, app.qruns, app.community)
+                        }
+                        InAppHost(app.auth, app.profiles)
                     }
-                } else {
-                    StepqNavHost(app.auth, app.profiles, app.home, app.friends, app.groups, app.challenges, app.qruns, app.community)
                 }
             }
         }
