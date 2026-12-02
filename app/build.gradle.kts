@@ -103,6 +103,9 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.lottie.compose)
+    // Razorpay's checkout (StepQ Pro, QRun hosting, streak restores). Only the public key id
+    // reaches the app; orders are made and checked by the razorpay-checkout Edge Function.
+    implementation(libs.razorpay.checkout)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

@@ -112,6 +112,9 @@ fun StreaksScreen(
             }
             val lostRows = lost.mapNotNull { l -> state.shareTo.firstOrNull { it.id == l.friendId }?.let { it to l.streak } }
             if (plan != null && lostRows.isNotEmpty()) {
+                val wallet by com.stepq.app.data.Payments.wallet.collectAsState()
+                val restorePrice = (wallet ?: com.stepq.app.data.Wallet()).price(com.stepq.app.data.Products.STREAK_RESTORE).text
+                val paidLeft = wallet?.credits?.streakRestore ?: 0
                 val limit = plan.limit(com.stepq.app.data.MyPlan.F.STREAK_RESTORES)
                 val used = plan.usage.streakRestores
                 Section(
@@ -119,7 +122,8 @@ fun StreaksScreen(
                     when {
                         plan.feature(com.stepq.app.data.MyPlan.F.STREAK_RESTORES) == null -> "Restore one to bring it back."
                         limit == null -> "Restore any of them. Unlimited restores with StepQ Pro."
-                        used >= limit -> "You've used all $limit restores this month. They come back on the 1st."
+                        used >= limit && paidLeft > 0 -> "You've used this month's free restores, and have $paidLeft paid restore${if (paidLeft == 1) "" else "s"} to use."
+                        used >= limit -> "You've used all $limit free restores this month. Restore one for $restorePrice, or they come back on the 1st."
                         else -> "$used of $limit restores used this month. Restore one to bring it back."
                     },
                 )

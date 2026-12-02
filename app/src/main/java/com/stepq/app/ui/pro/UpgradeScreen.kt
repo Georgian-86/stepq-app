@@ -54,6 +54,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stepq.app.data.MyPlan
+import com.stepq.app.data.Payments
+import com.stepq.app.data.Price
+import com.stepq.app.data.Products
+import com.stepq.app.ui.components.findActivity
+import com.stepq.app.ui.components.paymentErrorText
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import com.stepq.app.data.PlanFeature
 import com.stepq.app.ui.components.Crown
 import com.stepq.app.ui.components.GoldButton
@@ -105,16 +112,16 @@ fun upgradePerks(plan: MyPlan): List<Perk> {
         out += Perk(Icons.Outlined.WaterDrop, "Water reminders", freeCount(MyPlan.F.WATER_REMINDERS, "a day"), count(MyPlan.F.WATER_REMINDERS, "a day"))
     }
     if (differs(MyPlan.F.PLAN_QRUN) && on(MyPlan.F.PLAN_QRUN)) {
-        out += Perk(Icons.Outlined.DirectionsRun, "Host QRuns", "Join only", "Yes")
+        out += Perk(Icons.Outlined.DirectionsRun, "Host QRuns", "1 free a month", "Ask for unlimited")
     }
     return out
 }
 
 /**
- * The full-screen "Upgrade to StepQ Pro" page: a crown, one line and the button, nothing else.
- * The perks live on [ProBenefitsScreen] ("Explore Pro benefits"). It pops up for Free members
- * (see [UpgradeHost]) and opens from every limit sheet. There are no payments yet, so the
- * button asks StepQ for Pro.
+ * The full-screen "Upgrade to StepQ Pro" page: a crown, one line, the monthly and yearly prices
+ * and the button. The perks live on [ProBenefitsScreen] ("Explore Pro benefits"). It pops up for
+ * Free members (see [UpgradeHost]) and opens from every limit sheet. With [checkout] the button
+ * opens Razorpay's checkout; without it (payments not set up yet) it asks StepQ for Pro.
  */
 @Composable
 fun UpgradeScreen(
@@ -123,6 +130,7 @@ fun UpgradeScreen(
     onAsk: () -> Unit,
     onExplore: () -> Unit,
     onClose: () -> Unit,
+    checkout: ProCheckout? = null,
 ) {
     Box(
         Modifier
@@ -173,8 +181,8 @@ fun UpgradeScreen(
                 color = ProColors.OnNightMuted,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.weight(1.2f))
-            AskBlock(asked, onAsk)
+            Spacer(Modifier.weight(if (checkout != null) 0.6f else 1.2f))
+            if (checkout != null) ProPlanPicker(checkout, onNight = true) else AskBlock(asked, onAsk)
             Spacer(Modifier.height(6.dp))
             TextButton(onClick = onExplore) {
                 Text("Explore Pro benefits  ›", style = StepqType.BodyStrong, color = ProColors.GoldOnNight)
@@ -195,6 +203,7 @@ fun ProBenefitsScreen(
     onAsk: () -> Unit,
     onCompare: () -> Unit,
     onBack: () -> Unit,
+    checkout: ProCheckout? = null,
 ) {
     androidx.activity.compose.BackHandler(onBack = onBack)
     Column(
@@ -237,7 +246,156 @@ fun ProBenefitsScreen(
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-        ) { AskBlock(asked, onAsk) }
+        ) { if (checkout != null) ProPlanPicker(checkout, onNight = true) else AskBlock(asked, onAsk) }
+    }
+}
+
+/** The two Pro prices and what tapping buy does. */
+data class ProCheckout(
+    val monthly: Price,
+    val yearly: Price,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val onBuy: (product: String) -> Unit = {},
+)
+
+/**
+ * Pro checkout for the screens: the prices from the server and Razorpay's checkout on tap. Null
+ * until the price list has loaded (or before payments are set up), so screens fall back to
+ * "ask for Pro".
+ */
+@Composable
+fun rememberProCheckout(onBought: () -> Unit): ProCheckout? {
+    val wallet by Payments.wallet.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var error by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (Payments.wallet.value == null) Payments.refresh() }
+    val w = wallet ?: return null
+    return ProCheckout(w.price(Products.PRO_MONTHLY), w.price(Products.PRO_YEARLY), busy, error) { product ->
+        val activity = context.findActivity() ?: return@ProCheckout
+        if (busy) return@ProCheckout
+        busy = true
+        error = null
+        scope.launch {
+            Payments.buy(activity, product)
+                .onSuccess {
+                    busy = false
+                    onBought()
+                }
+                .onFailure { e ->
+                    busy = false
+                    error = paymentErrorText(e)
+                }
+        }
+    }
+}
+
+/**
+ * Monthly or yearly, then "Get StepQ Pro". Yearly is picked first: ₹899 against ₹1,188, 24% off.
+ * [onNight] for the dark gold pages, otherwise for a white page.
+ */
+@Composable
+fun ProPlanPicker(checkout: ProCheckout, onNight: Boolean) {
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Products.PRO_YEARLY) }
+    val chosen = if (picked == Products.PRO_MONTHLY) checkout.monthly else checkout.yearly
+    val muted = if (onNight) ProColors.OnNightMuted else StepqColors.Muted
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlanOption(
+            title = "Yearly",
+            price = "${checkout.yearly.text}/year",
+            was = checkout.yearly.compareText,
+            note = checkout.yearly.perMonthText?.let { "About $it a month" },
+            badge = checkout.yearly.percentOff?.let { "SAVE $it%" },
+            selected = picked == Products.PRO_YEARLY,
+            onNight = onNight,
+            onClick = { picked = Products.PRO_YEARLY },
+        )
+        PlanOption(
+            title = "Monthly",
+            price = "${checkout.monthly.text}/month",
+            was = null,
+            note = "Cancel any time",
+            badge = null,
+            selected = picked == Products.PRO_MONTHLY,
+            onNight = onNight,
+            onClick = { picked = Products.PRO_MONTHLY },
+        )
+        Spacer(Modifier.height(2.dp))
+        GoldButton(
+            if (checkout.busy) "Confirming…" else "Get StepQ Pro · ${chosen.text}/${if (chosen.periodMonths == 12) "year" else "month"}",
+            { checkout.onBuy(chosen.product) },
+            enabled = !checkout.busy,
+        )
+        checkout.error?.let {
+            Text(it, style = StepqType.Small, color = if (onNight) ProColors.Gold1 else StepqColors.TomatoText, textAlign = TextAlign.Center)
+        }
+        Text(
+            "Renews automatically. Stop it any time in Profile → StepQ Pro. Paid securely with Razorpay.",
+            style = StepqType.Small,
+            color = muted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun PlanOption(
+    title: String,
+    price: String,
+    was: String?,
+    note: String?,
+    badge: String?,
+    selected: Boolean,
+    onNight: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val ink = if (onNight) StepqColors.White else StepqColors.Ink
+    val muted = if (onNight) ProColors.OnNightMuted else StepqColors.Muted
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (onNight) Color.White.copy(alpha = if (selected) 0.12f else 0.05f) else if (selected) ProColors.Champagne else StepqColors.White)
+            .border(if (selected) 2.dp else 1.dp, if (selected) ProColors.Gold2 else ProColors.Gold2.copy(alpha = 0.3f), shape)
+            .clickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { this.selected = selected }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (selected) ProColors.Gold2 else muted, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(ProColors.Gold2)) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = StepqType.BodyStrong, color = ink)
+                badge?.let {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        it,
+                        style = StepqType.Label,
+                        color = StepqColors.Ink,
+                        modifier = Modifier.clip(CircleShape).background(ProColors.gold).padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            note?.let { Text(it, style = StepqType.Small, color = muted) }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(price, style = StepqType.BodyStrong, color = if (onNight) ProColors.GoldOnNight else ProColors.GoldText)
+            was?.let {
+                Text(
+                    it,
+                    style = StepqType.Small.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough),
+                    color = muted,
+                    modifier = Modifier.semantics { contentDescription = "was $it" },
+                )
+            }
+        }
     }
 }
 
@@ -355,6 +513,7 @@ fun UpgradeHost(profiles: com.stepq.app.data.ProfileRepository?) {
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val p = plan ?: MyPlan.FREE_DEFAULTS
+        val checkout = rememberProCheckout(onBought = close)
         val ask: () -> Unit = {
             scope.launch { profiles?.joinProWaitlist()?.onSuccess { asked = true } }
         }
@@ -368,9 +527,10 @@ fun UpgradeHost(profiles: com.stepq.app.data.ProfileRepository?) {
                     com.stepq.app.ui.components.ProSheets.openHub = true
                 },
                 onBack = { benefits = false },
+                checkout = checkout,
             )
         } else {
-            UpgradeScreen(p, asked, onAsk = ask, onExplore = { benefits = true }, onClose = close)
+            UpgradeScreen(p, asked, onAsk = ask, onExplore = { benefits = true }, onClose = close, checkout = checkout)
         }
     }
 }

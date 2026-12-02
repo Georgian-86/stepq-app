@@ -105,9 +105,11 @@ select pg_temp.expect_error($$insert into app.challenges (title, starts_at, ends
 reset role;
 
 -- QRuns: anyone signed in sees the feed with the host's name, but can only post and join as themselves.
--- Posting needs Pro and an admin's OK (see the Pro checks below); the stranger has both here.
+-- Everyone hosts one QRun a month free, then pays per QRun (see the payment checks below);
+-- hosts an admin approved post as many as they like. The stranger's free one is used up here.
+insert into app.usage_events (user_id, kind) values ('00000000-0000-0000-0000-00000000000c', 'qrun_hosted');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Free run', 'X', now() + interval '1 day')$$, 'free member posting a QRun');
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Free run', 'X', now() + interval '1 day')$$, 'free member posting a second QRun this month');
 reset role;
 update app.profiles set plan = 'pro', qrun_host = true where id = '00000000-0000-0000-0000-00000000000c';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
@@ -607,7 +609,10 @@ update app.profiles set theme = 'gold', photo_path = auth.uid()::text || '/me.jp
 select pg_temp.expect((select theme from app.profiles where id = auth.uid()) = 'gold', 'pro: changes theme');
 select pg_temp.expect_error($$update app.profiles set photo_path = '00000000-0000-0000-0000-0000000000f2/x.jpg' where id = auth.uid()$$, 'pro: photo path in someone else''s folder');
 select pg_temp.expect_error($$update app.profiles set bff_id = '00000000-0000-0000-0000-00000000000c' where id = auth.uid()$$, 'pro: pinning a non-friend');
-select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Mine', 'X', now() + interval '1 day')$$, 'pro: posting a QRun before an admin approves');
+reset role;
+insert into app.usage_events (user_id, kind) values ('00000000-0000-0000-0000-0000000000f1', 'qrun_hosted');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Mine', 'X', now() + interval '1 day')$$, 'pro: a second QRun this month before an admin approves');
 select app.request_qrun_host();
 select pg_temp.expect((select qrun_host_requested_at is not null from app.profiles where id = auth.uid()), 'pro: asks to host QRuns');
 reset role;
@@ -768,10 +773,154 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select pg_temp.expect(not exists (select 1 from app.post_cards(array[current_setting('test.mod')::uuid])), 'moderation: removed post hidden from its author too');
 reset role;
 
+-- Payments (Razorpay). Members read prices and their own payments; only the service role (the
+-- Edge Functions, after checking Razorpay's signature) records and grants anything.
+insert into auth.users values
+  ('00000000-0000-0000-0000-0000000000d1', 'payer@test'),
+  ('00000000-0000-0000-0000-0000000000d2', 'payfriend@test');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+insert into app.profiles (id, display_name, username) values (auth.uid(), 'Dev', 'dev.pays');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+insert into app.profiles (id, display_name, username) values (auth.uid(), 'Dia', 'dia.pays');
+insert into app.friendships (requester, addressee) values (auth.uid(), '00000000-0000-0000-0000-0000000000d1');
+reset role;
+update app.friendships set status = 'accepted' where requester = '00000000-0000-0000-0000-0000000000d2';
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect((select count(*) from app.price_list) = 4, 'pay: members read the price list');
+select pg_temp.expect((select amount_paise from app.price_list where product = 'pro_yearly') = 89900
+  and (select compare_at_paise from app.price_list where product = 'pro_yearly') = 118800, 'pay: Pro yearly is 899 against 1188');
+select pg_temp.expect(((app.my_wallet() -> 'credits') ->> 'qrun_hosting')::int = 0, 'pay: wallet starts empty');
+select pg_temp.expect((app.my_wallet() ->> 'free_qruns')::int = 1, 'pay: one free QRun a month');
+select pg_temp.expect_error($$insert into app.payments (user_id, product, amount_paise, razorpay_order_id) values (auth.uid(), 'qrun_hosting', 9900, 'order_fake')$$, 'pay: member writing a payment');
+select pg_temp.expect_error($$insert into app.credits (user_id, kind, balance) values (auth.uid(), 'qrun_hosting', 5)$$, 'pay: member giving themselves credits');
+select pg_temp.expect_error($$update app.price_list set amount_paise = 100$$, 'pay: member changing a price');
+select pg_temp.expect_error($$select app.razorpay_record_order(auth.uid(), 'qrun_hosting', 1, 9900, 'order_x', null, null, false)$$, 'pay: member recording an order');
+select pg_temp.expect_error($$select app.razorpay_mark_paid('order_x', 'pay_x', 9900)$$, 'pay: member marking an order paid');
+select pg_temp.expect_error($$select app.razorpay_apply_subscription('sub_x', 'active', now() + interval '1 year')$$, 'pay: member making themselves Pro');
+select pg_temp.expect_error($$select app.refresh_paid_plan(auth.uid())$$, 'pay: member refreshing their plan');
+select pg_temp.expect_error($$select app.admin_set_price('streak_restore', 100)$$, 'pay: member calling the admin price editor');
+select pg_temp.expect_error($$update app.profiles set pro_source = 'razorpay' where id = auth.uid()$$, 'pay: member setting pro_source');
+-- QRun hosting: the first this month is free, the next needs a paid credit.
+insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Dev''s free walk', 'Powai Lake', now() + interval '1 day');
+select pg_temp.expect((app.my_wallet() ->> 'qruns_hosted_free')::int = 1, 'pay: free QRun counted');
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Second', 'X', now() + interval '1 day')$$, 'pay: second QRun without paying');
+-- Deleting the free QRun doesn't give it back.
+delete from app.qruns where title = 'Dev''s free walk';
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Again', 'X', now() + interval '1 day')$$, 'pay: deleting a QRun doesn''t reset the free one');
+reset role;
+
+set role service_role;
+select pg_temp.expect_error($$select app.razorpay_record_order('00000000-0000-0000-0000-0000000000d1', 'qrun_hosting', 1, 100, 'order_cheap', null, null, false)$$, 'pay: order below the listed price');
+select pg_temp.expect(app.razorpay_record_order('00000000-0000-0000-0000-0000000000d1', 'qrun_hosting', 1, 9900, 'order_q1', null, null, false) is not null, 'pay: records a QRun hosting order');
+select pg_temp.expect_error($$select app.razorpay_mark_paid('order_q1', 'pay_q1', 100)$$, 'pay: paid amount must match the order');
+select pg_temp.expect((app.razorpay_mark_paid('order_q1', 'pay_q1', 9900) -> 'credits' ->> 'qrun_hosting')::int = 1, 'pay: verified payment grants one hosting');
+select pg_temp.expect((app.razorpay_mark_paid('order_q1', 'pay_q1', 9900) -> 'credits' ->> 'qrun_hosting')::int = 1, 'pay: the same payment twice grants once');
+select pg_temp.expect_error($$select app.razorpay_mark_paid('order_q1', 'pay_other', 9900)$$, 'pay: a second payment for a paid order');
+reset role;
+
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect((select status from app.payments where razorpay_order_id = 'order_q1') = 'paid', 'pay: member reads their own payment');
+insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Dev''s paid walk', 'Powai Lake', now() + interval '2 days');
+select pg_temp.expect(((app.my_wallet() -> 'credits') ->> 'qrun_hosting')::int = 0, 'pay: hosting uses the credit');
+select pg_temp.expect_error($$insert into app.qruns (created_by, title, place_name, starts_at) values (auth.uid(), 'Third', 'X', now() + interval '1 day')$$, 'pay: credit used up');
+reset role;
+
+-- Streak restores: the month's free ones, then a paid one.
+insert into app.step_shares (from_user, to_user, day, steps)
+  select '00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2', current_date - d, 5000 from generate_series(2, 4) d;
+insert into app.streak_restores (user_id, friend_id, day) values
+  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2', current_date - 30),
+  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d2', current_date - 31);
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect_error($$select app.restore_streak('00000000-0000-0000-0000-0000000000d2', current_date)$$, 'pay: restore over the free ones without paying');
+reset role;
+set role service_role;
+select app.razorpay_record_order('00000000-0000-0000-0000-0000000000d1', 'streak_restore', 1, 1000, 'order_r1', null, null, false);
+select app.razorpay_mark_paid('order_r1', 'pay_r1', 1000);
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect(app.restore_streak('00000000-0000-0000-0000-0000000000d2', current_date) = 0, 'pay: paid restore goes through');
+select pg_temp.expect((select paid from app.streak_restores where day = current_date - 1), 'pay: restore marked as paid');
+select pg_temp.expect(((app.my_wallet() -> 'credits') ->> 'streak_restore')::int = 0, 'pay: restore uses the credit');
+select pg_temp.expect((select streak from app.friend_streaks(current_date)) = 4, 'pay: streak is back');
+reset role;
+
+-- A refund takes back credits not used yet.
+set role service_role;
+select app.razorpay_record_order('00000000-0000-0000-0000-0000000000d1', 'streak_restore', 2, 2000, 'order_r2', null, null, false);
+select app.razorpay_mark_paid('order_r2', 'pay_r2', 2000);
+select app.razorpay_mark_refunded('pay_r2');
+reset role;
+select pg_temp.expect((select balance from app.credits where user_id = '00000000-0000-0000-0000-0000000000d1' and kind = 'streak_restore') = 0, 'pay: refund takes back unused credits');
+select pg_temp.expect((select status from app.payments where razorpay_payment_id = 'pay_r2') = 'refunded', 'pay: refund marked');
+
+-- Pro with a Razorpay subscription: on while paid up, off when it halts.
+set role service_role;
+select app.razorpay_record_order('00000000-0000-0000-0000-0000000000d1', 'pro_yearly', 1, 89900, null, 'sub_y1', 'plan_yearly', false);
+select pg_temp.expect(app.razorpay_apply_subscription('sub_y1', 'active', now() + interval '1 year', 'pay_s1', 89900) = 'pro', 'pay: paid subscription makes the member Pro');
+select pg_temp.expect(app.razorpay_apply_subscription('sub_y1', 'active', now() + interval '1 year', 'pay_s1', 89900) = 'pro', 'pay: same charge twice');
+select pg_temp.expect(app.razorpay_apply_subscription('sub_y1', 'active', now() + interval '2 years', 'pay_s2', 89900) = 'pro', 'pay: renewal');
+select pg_temp.expect((select count(*) from app.payments where razorpay_subscription_id = 'sub_y1' and status = 'paid') = 2, 'pay: one payment row per charge');
+-- An older webhook arriving late doesn't shorten Pro.
+select app.razorpay_apply_subscription('sub_y1', 'active', now() + interval '1 day');
+select pg_temp.expect((select current_end from app.razorpay_subscriptions where subscription_id = 'sub_y1') > now() + interval '700 days', 'pay: paid-up date only moves forward');
+select pg_temp.expect_error($$select app.razorpay_apply_subscription('sub_unknown', 'active', now() + interval '1 year')$$, 'pay: unknown subscription');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect((app.my_plan() ->> 'is_pro')::boolean, 'pay: Pro shows in my plan');
+select pg_temp.expect((app.my_wallet() ->> 'pro_source') = 'razorpay', 'pay: Pro marked as from Razorpay');
+select pg_temp.expect((app.my_wallet() -> 'subscription' ->> 'product') = 'pro_yearly', 'pay: wallet shows the subscription');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.expect((select count(*) from app.payments) = 0, 'pay: others can''t read my payments');
+select pg_temp.expect((select count(*) from app.razorpay_subscriptions) = 0, 'pay: others can''t read my subscription');
+select pg_temp.expect((select count(*) from app.credits) = 0, 'pay: others can''t read my credits');
+reset role;
+set role service_role;
+-- Stopped renewing: Pro runs to the end of the paid year.
+select pg_temp.expect(app.razorpay_apply_subscription('sub_y1', 'cancelled', null, null, null, true) = 'pro', 'pay: cancelled at period end keeps Pro until then');
+select pg_temp.expect(app.razorpay_apply_subscription('sub_y1', 'halted', null) = 'free', 'pay: halted subscription ends Pro');
+reset role;
+select pg_temp.expect((select theme from app.profiles where id = '00000000-0000-0000-0000-0000000000d1') = 'leaf', 'pay: back on Free, Pro extras dropped');
+
+-- A subscription whose paid-up date passed without a renewal is ended by the daily job.
+set role service_role;
+select app.razorpay_record_order('00000000-0000-0000-0000-0000000000d1', 'pro_monthly', 1, 9900, null, 'sub_m1', 'plan_monthly', false);
+select pg_temp.expect(app.razorpay_apply_subscription('sub_m1', 'active', now() + interval '1 month', 'pay_m1', 9900) = 'pro', 'pay: monthly Pro');
+reset role;
+update app.razorpay_subscriptions set current_end = now() - interval '1 hour' where subscription_id = 'sub_m1';
+set role service_role;
+select pg_temp.expect(app.expire_lapsed_pro() >= 1, 'pay: daily job ends lapsed Pro');
+reset role;
+select pg_temp.expect((select plan from app.profiles where id = '00000000-0000-0000-0000-0000000000d1') = 'free', 'pay: member is Free after lapse');
+
+-- Webhook deliveries count once.
+set role service_role;
+select pg_temp.expect(app.razorpay_first_delivery('evt_1', 'payment.captured'), 'pay: first webhook delivery');
+select pg_temp.expect(not app.razorpay_first_delivery('evt_1', 'payment.captured'), 'pay: repeated delivery ignored');
+reset role;
+
+-- Admins read every payment and change one-time prices; Pro prices stay with Razorpay's plans.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.expect((select count(*) from app.payments) >= 5, 'pay: admins read every payment');
+select pg_temp.expect((select count(*) from app.razorpay_subscriptions) = 2, 'pay: admins read subscriptions');
+select pg_temp.expect((select count(*) from app.credits) >= 1, 'pay: admins read credits');
+select app.admin_set_price('streak_restore', 1500);
+select pg_temp.expect((select amount_paise from app.price_list where product = 'streak_restore') = 1500, 'pay: admin changes a price');
+select pg_temp.expect_error($$select app.admin_set_price('pro_monthly', 100)$$, 'pay: Pro price is set in Razorpay');
+select pg_temp.expect_error($$select app.admin_set_price('streak_restore', 0)$$, 'pay: no free or negative prices');
+select app.admin_set_price('streak_restore', 1000);
+reset role;
+
 -- Anonymous (no sign-in) gets nothing at all.
 select set_config('request.jwt.claims', '', false);
 set role anon;
 select pg_temp.expect_error('select * from app.profiles', 'anon reading profiles');
+select pg_temp.expect_error('select * from app.price_list', 'anon reading prices');
+select pg_temp.expect_error('select app.my_wallet()', 'anon reading a wallet');
+select pg_temp.expect_error('select * from app.payments', 'anon reading payments');
 select pg_temp.expect_error($$select app.username_available('x')$$, 'anon checking usernames');
 select pg_temp.expect_error($$select * from app.search_people('ri')$$, 'anon searching people');
 select pg_temp.expect_error($$select * from app.match_contacts(array['x'])$$, 'anon matching contacts');

@@ -49,7 +49,11 @@ class StepqApplication : Application() {
         auth = AuthRepository(
             Supabase.client,
             beforeLogOut = { PushTokens.unregister() },
-            beforeDelete = { com.stepq.app.data.Pro.deleteAllMyPhotos() },
+            beforeDelete = {
+                // Stop any Pro subscription first, so a deleted account is never charged again.
+                com.stepq.app.data.Payments.cancelForAccountDeletion()
+                com.stepq.app.data.Pro.deleteAllMyPhotos()
+            },
         )
         profiles = ProfileRepository(Supabase.client)
         home = HomeRepository(Supabase.client, profiles)
@@ -74,8 +78,15 @@ class StepqApplication : Application() {
                 .map { it is SessionStatus.Authenticated }
                 .distinctUntilChanged()
                 .collect { signedIn ->
-                    if (signedIn) com.stepq.app.data.Pro.refresh()
-                    else kotlinx.coroutines.withContext(Dispatchers.Main) { com.stepq.app.data.Pro.clear() }
+                    if (signedIn) {
+                        com.stepq.app.data.Pro.refresh()
+                        com.stepq.app.data.Payments.refresh()
+                    } else {
+                        kotlinx.coroutines.withContext(Dispatchers.Main) {
+                            com.stepq.app.data.Pro.clear()
+                            com.stepq.app.data.Payments.clear()
+                        }
+                    }
                 }
         }
     }

@@ -82,6 +82,9 @@ fun ProScreen(
     onInsights: () -> Unit,
     onBack: () -> Unit,
     onMessage: (String) -> Unit,
+    /** Razorpay checkout, once payments are set up; otherwise Free members ask for Pro. */
+    checkout: ProCheckout? = null,
+    wallet: com.stepq.app.data.Wallet? = null,
 ) {
     BackHandler(onBack = onBack)
     Column(
@@ -100,16 +103,16 @@ fun ProScreen(
         Spacer(Modifier.height(10.dp))
         val p = plan ?: MyPlan.FREE_DEFAULTS
         if (p.isPro) {
-            ProMember(p, profile, onInsights, onMessage)
+            ProMember(p, profile, wallet, onInsights, onMessage)
         } else {
-            FreeMember(p, onWaitlist, onJoinWaitlist, onInsights)
+            FreeMember(p, onWaitlist, onJoinWaitlist, onInsights, checkout)
         }
         Spacer(Modifier.height(28.dp))
     }
 }
 
 @Composable
-private fun ProMember(plan: MyPlan, profile: Profile?, onInsights: () -> Unit, onMessage: (String) -> Unit) {
+private fun ProMember(plan: MyPlan, profile: Profile?, wallet: com.stepq.app.data.Wallet?, onInsights: () -> Unit, onMessage: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var busy by remember { mutableStateOf(false) }
@@ -145,6 +148,7 @@ private fun ProMember(plan: MyPlan, profile: Profile?, onInsights: () -> Unit, o
             }
         }
     }
+    wallet?.subscription?.takeIf { wallet.proSource == "razorpay" }?.let { sub -> Subscription(sub, onMessage) }
     Section("This month")
     Meters(plan)
     Section("Make it yours")
@@ -164,9 +168,9 @@ private fun ProMember(plan: MyPlan, profile: Profile?, onInsights: () -> Unit, o
     Line(
         "Host QRuns",
         when {
-            plan.canPostQRun -> "You can post QRuns ✓"
+            plan.canPostQRun -> "Unlimited ✓"
             plan.qrunHostRequestedAt != null -> "Asked · StepQ will reply"
-            else -> "Ask StepQ"
+            else -> "1 free a month · ask for more"
         },
         valueColor = if (plan.canPostQRun) StepqColors.Deep else ProColors.GoldText,
     ) {
@@ -182,7 +186,7 @@ private fun ProMember(plan: MyPlan, profile: Profile?, onInsights: () -> Unit, o
 }
 
 @Composable
-private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> Unit, onInsights: () -> Unit) {
+private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> Unit, onInsights: () -> Unit, checkout: ProCheckout?) {
     NightCard {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ProBadge()
@@ -197,7 +201,7 @@ private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> 
     Section("Free vs Pro")
     PlanTable(plan.features)
     Text(
-        "QRuns are hosted by StepQ and by Pro members StepQ approves.",
+        "Everyone hosts one QRun a month free; each one after that is ${com.stepq.app.data.Products.DEFAULT_PRICES.first { it.product == com.stepq.app.data.Products.QRUN_HOSTING }.text}.",
         style = StepqType.Small,
         color = StepqColors.Muted,
         modifier = Modifier.padding(top = 8.dp),
@@ -205,7 +209,10 @@ private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> 
     Section("Your Free plan this month")
     Meters(plan)
     Spacer(Modifier.height(20.dp))
-    if (onWaitlist) {
+    if (checkout != null) {
+        Section("Get StepQ Pro")
+        ProPlanPicker(checkout, onNight = false)
+    } else if (onWaitlist) {
         Text(
             "You've asked for Pro. We'll tell you as soon as it's yours.",
             style = StepqType.BodyStrong,
@@ -218,6 +225,42 @@ private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> 
     }
     Spacer(Modifier.height(8.dp))
     Line("Insights", "Last ${historyLabel(plan.limit(MyPlan.F.ANALYSIS_DAYS))}", onClick = onInsights)
+}
+
+/** Pro bought with Razorpay: when it renews (or ends), and a way to stop it renewing. */
+@Composable
+private fun Subscription(sub: com.stepq.app.data.ProSubscription, onMessage: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val date = sub.currentEnd?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
+        ?.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
+    val period = if (sub.product == com.stepq.app.data.Products.PRO_YEARLY) "Yearly" else "Monthly"
+    Section("Your plan")
+    Line(period, if (date == null) "Active" else if (sub.renews) "Renews $date" else "Ends $date", valueColor = StepqColors.Deep) {}
+    if (sub.renews) {
+        Line("Stop renewing", if (busy) "Stopping…" else "Keep Pro until ${date ?: "the end of this period"}") { if (!busy) confirm = true }
+    }
+    if (confirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Stop renewing Pro?") },
+            text = { Text("You keep StepQ Pro until ${date ?: "the end of what you've paid for"}. After that you're on Free, and nothing more is charged.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirm = false
+                    busy = true
+                    scope.launch {
+                        com.stepq.app.data.Payments.cancelRenewal()
+                            .onSuccess { onMessage("Pro won't renew. It's yours until ${date ?: "the end of this period"}.") }
+                            .onFailure { onMessage("Couldn't stop it right now. Try again.") }
+                        busy = false
+                    }
+                }) { Text("Stop renewing") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Keep it") } },
+        )
+    }
 }
 
 /** Free vs Pro, one row per feature, in the admin's order. */

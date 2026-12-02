@@ -66,6 +66,7 @@ class QRunViewModel(private val repo: QRunsRepository) : ViewModel() {
             val startsAt = date.atTime(time).atZone(zone).toInstant()
             repo.post(title, place, startsAt, priceInr)
                 .onSuccess { id ->
+                    com.stepq.app.data.Payments.refreshAsync()
                     reload()
                     // Make sure the new QRun shows even if the list couldn't be refreshed.
                     _state.update {
@@ -78,7 +79,13 @@ class QRunViewModel(private val repo: QRunsRepository) : ViewModel() {
                     onPosted(id)
                 }
                 .onFailure { e ->
-                    val limited = com.stepq.app.ui.components.ProSheets.showFor(e)
+                    val limited = if (com.stepq.app.data.planLimitKey(e) == "qrun_hosting") {
+                        // Free QRun used this month: pay for this one, then post it.
+                        offerPaidHosting { post(title, place, date, time, zone, priceInr, onPosted) }
+                        true
+                    } else {
+                        com.stepq.app.ui.components.ProSheets.showFor(e)
+                    }
                     _state.update {
                         it.copy(
                             busy = false,
@@ -87,6 +94,19 @@ class QRunViewModel(private val repo: QRunsRepository) : ViewModel() {
                     }
                 }
         }
+    }
+
+    private fun offerPaidHosting(onPaid: () -> Unit) {
+        val price = (com.stepq.app.data.Payments.wallet.value ?: com.stepq.app.data.Wallet())
+            .price(com.stepq.app.data.Products.QRUN_HOSTING).text
+        com.stepq.app.ui.components.PaySheets.show(
+            com.stepq.app.ui.components.PayRequest(
+                product = com.stepq.app.data.Products.QRUN_HOSTING,
+                title = "Host this QRun for $price",
+                body = "Everyone hosts one QRun a month free, and you've used this month's. Pay $price and your QRun goes up straight away.",
+                onPaid = onPaid,
+            ),
+        )
     }
 
     /** A20 → A21. */
