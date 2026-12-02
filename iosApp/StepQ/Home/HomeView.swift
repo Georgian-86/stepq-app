@@ -89,7 +89,7 @@ struct HomeView: View {
                             }
                             Spacer()
                             if let s = streaks[p.id], s.streak > 0 {
-                                Label("\(s.streak)", systemImage: "flame.fill").font(Typo.smallStrong).foregroundStyle(Palette.tomato)
+                                Label { Text("\(s.streak)") } icon: { StreakRunner() }.font(Typo.smallStrong).foregroundStyle(Palette.tomato)
                                     .accessibilityLabel("\(s.streak) day streak")
                             }
                         }
@@ -100,7 +100,7 @@ struct HomeView: View {
                 Button {
                     Task { await share(waiting, steps: steps) }
                 } label: {
-                    if sharing { ProgressView().tint(.white) } else { Label(waiting.isEmpty ? "Shared with everyone today" : "Share today's steps", systemImage: "flame.fill") }
+                    if sharing { ProgressView().tint(.white) } else { Label { Text(waiting.isEmpty ? "Shared with everyone today" : "Share today's steps") } icon: { StreakRunner() } }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(sharing || waiting.isEmpty)

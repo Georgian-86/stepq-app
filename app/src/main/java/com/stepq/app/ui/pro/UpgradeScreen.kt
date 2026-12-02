@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.DirectionsRun
@@ -90,7 +89,7 @@ fun upgradePerks(plan: MyPlan): List<Perk> {
     }
     val out = mutableListOf<Perk>()
     if (differs(MyPlan.F.STREAK_RESTORES)) {
-        out += Perk(Icons.Outlined.LocalFireDepartment, "Streak saves", freeCount(MyPlan.F.STREAK_RESTORES, "a month"), count(MyPlan.F.STREAK_RESTORES, "a month"))
+        out += Perk(com.stepq.app.ui.components.StreakRunner, "Streak saves", freeCount(MyPlan.F.STREAK_RESTORES, "a month"), count(MyPlan.F.STREAK_RESTORES, "a month"))
     }
     if (differs(MyPlan.F.COMMUNITY_POSTS)) {
         out += Perk(Icons.Outlined.Forum, "Start posts", if (f(MyPlan.F.COMMUNITY_POSTS)?.free == 0) "Like and reply" else freeCount(MyPlan.F.COMMUNITY_POSTS, "a month"), count(MyPlan.F.COMMUNITY_POSTS, "a month"))
