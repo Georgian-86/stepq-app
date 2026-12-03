@@ -80,6 +80,10 @@ secrets; the app receives the public key id per order.
 
 ### Turning it on (owner, once, in test mode first)
 
+**Shortcut:** after step 1 and step 3, `RAZORPAY_KEY_ID=rzp_test_… supabase/scripts/razorpay-setup.sh`
+does steps 2 and 4 for you (it asks for the key secret, makes the two plans if they're missing,
+sets the secrets and deploys both functions) and prints the webhook URL and secret for step 5.
+
 1. **Razorpay dashboard → switch to Test mode.** Account & Settings → API Keys → generate a test
    key. You get `rzp_test_…` and its secret.
 2. **Subscriptions → Plans → Create plan** twice:
