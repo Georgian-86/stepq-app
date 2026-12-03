@@ -18,3 +18,9 @@ iosApp/Config/Secrets.xcconfig
 iosApp/build/
 *.xcuserstate
 xcuserdata/
+
+# Local secrets (Razorpay keys etc.). Never commit these.
+.env
+.env.*
+!.env.example
+supabase/functions/.env
