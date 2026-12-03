@@ -68,14 +68,11 @@ fun ForgotPasswordScreen(auth: AuthRepository?, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(StepqColors.White).safeDrawingPadding().imePadding().padding(horizontal = 24.dp),
     ) {
-        BackArrow(onBack, Modifier.padding(top = 8.dp), chevron = true)
         val sent = sentTo
         if (sent == null) {
+            com.stepq.app.ui.components.PageHeader("Forgot your password?", onBack)
             Column(Modifier.weight(1f)) {
-                Image(painterResource(R.drawable.piko_nudge), contentDescription = null, Modifier.size(64.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("Forgot your password?", style = StepqType.Title, color = StepqColors.Ink)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Enter the email you signed up with. We'll send you a link to pick a new one.",
                     style = StepqType.Body, color = StepqColors.Muted,
@@ -86,6 +83,7 @@ fun ForgotPasswordScreen(auth: AuthRepository?, onBack: () -> Unit) {
             }
             StepqButton("Send reset link", ::send, loading = busy, modifier = Modifier.padding(bottom = 24.dp))
         } else {
+            BackArrow(onBack, Modifier.padding(top = 8.dp), chevron = true)
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.weight(1f))
                 Image(painterResource(R.drawable.piko_cheer), contentDescription = null, Modifier.size(120.dp))

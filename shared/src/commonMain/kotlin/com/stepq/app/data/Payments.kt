@@ -180,6 +180,19 @@ class PaymentsRepository(private val client: SupabaseClient?) {
         })
     }
 
+    /**
+     * When Supabase itself answers instead of our function (it isn't deployed, or the log-in
+     * token was refused), say which, with the code, so it can be fixed.
+     */
+    private fun gatewayMessage(status: Int, parsed: JsonObject?): String {
+        val detail = (parsed?.get("message") ?: parsed?.get("msg"))?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+        return when (status) {
+            404 -> "Payments aren't switched on yet. Please try again later. (code 404)"
+            401, 403 -> "Log out and back in, then try again. (code $status${detail?.let { ": $it" } ?: ""})"
+            else -> "Payments aren't working right now. Try again in a minute. (code $status${detail?.let { ": $it" } ?: ""})"
+        }
+    }
+
     private suspend fun call(body: JsonObject): JsonObject {
         val c = client ?: throw NotConfiguredException()
         val token = c.auth.currentSessionOrNull()?.accessToken ?: throw PaymentException("Log in again first.")
@@ -198,7 +211,7 @@ class PaymentsRepository(private val client: SupabaseClient?) {
         val status = response.status.value
         if (status == 202 || status !in 200..299) {
             val message = parsed?.get("error")?.jsonPrimitive?.content
-                ?: "Payments aren't working right now. Try again in a minute."
+                ?: gatewayMessage(status, parsed).also { logWarn("StepqPay", "razorpay-checkout answered $status: ${text.take(300)}") }
             throw PaymentException(message, pending = status == 202)
         }
         return parsed ?: throw PaymentException("Payments aren't working right now. Try again in a minute.")

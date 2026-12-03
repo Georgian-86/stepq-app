@@ -97,8 +97,8 @@ fun StepqButton(
 
 /** Deep-green text link, e.g. "Forgot password?" and "New to StepQ? Sign up". */
 @Composable
-fun StepqTextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun StepqTextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
     TextButton(onClick = onClick, modifier = modifier) {
-        Text(text, style = StepqType.SmallStrong.copy(fontSize = StepqType.BodyStrong.fontSize), color = StepqColors.Deep)
+        Text(text, style = if (small) StepqType.SmallStrong else StepqType.SmallStrong.copy(fontSize = StepqType.BodyStrong.fontSize), color = StepqColors.Deep)
     }
 }

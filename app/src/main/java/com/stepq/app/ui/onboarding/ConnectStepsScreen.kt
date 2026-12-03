@@ -56,7 +56,7 @@ fun ConnectStepsScreen(onBack: (() -> Unit)?, fromSettings: Boolean = false, onD
     val context = LocalContext.current
     val phone = remember { PhoneStepCounter(context) }
     var note by remember { mutableStateOf<String?>(null) }
-    val denied = "Piko can't count steps without access. You can turn it on any time in Profile → Privacy and data → Permissions."
+    val denied = "Piko can't count steps without access. You can turn it on any time in Profile › Privacy and data › Permissions."
     // Refused twice: Android won't show its prompt again, so "Allow" can only go to the Permissions page.
     var blocked by remember { mutableStateOf(false) }
 
@@ -106,7 +106,7 @@ fun ConnectStepsScreen(onBack: (() -> Unit)?, fromSettings: Boolean = false, onD
     }
 
     OnboardingFrame(
-        // From Profile → Connected apps it's a settings page, not a sign-up step.
+        // From Profile › Connected apps it's a settings page, not a sign-up step.
         step = if (fromSettings) null else 6,
         title = "Let Piko count your steps",
         subtitle = "Your phone already counts your steps. Piko reads that count, so there's nothing else to install.",

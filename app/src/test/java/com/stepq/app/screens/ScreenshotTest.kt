@@ -69,6 +69,7 @@ class ScreenshotTest {
     @Test fun a01Splash() = snap("A01-splash") { SplashScreen({}, {}) }
     @Test fun a02LogIn() = snap("A02-log-in") { LoginScreen(null, {}, {}, {}) }
     @Test fun a03ForgotPassword() = snap("A03-forgot-password") { ForgotPasswordScreen(null) {} }
+    @Test fun a02bReconsent() = snap("A02b-updated-terms") { com.stepq.app.ui.onboarding.ReconsentScreen(false, null, {}, {}) }
     private val riya = OnboardingViewModel().apply {
         fullName = "Riya Sharma"
         gender = Gender.Female
