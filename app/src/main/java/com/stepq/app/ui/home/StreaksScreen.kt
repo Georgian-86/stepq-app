@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -111,6 +112,8 @@ fun StreaksScreen(
                 BackArrow(onBack)
                 Text("Streaks", style = StepqType.Title, color = StepqColors.Ink)
             }
+            Spacer(Modifier.height(12.dp))
+            SelfieChip(state.steps)
             Spacer(Modifier.height(12.dp))
             Hero(groups, noFriends = state.shareTo.isEmpty() && !state.loading, onAddFriend = onAddFriend, onKeepAll = { sheetFor = groups.endingTonight.map { it.person.id }.toSet() })
             if (plan != null && state.shareTo.isNotEmpty()) {
@@ -256,6 +259,25 @@ private fun Hero(groups: StreakGroups, noFriends: Boolean = false, onAddFriend: 
     }
 }
 
+/** Opens the step selfie camera, with today's steps on the sticker. */
+@Composable
+private fun SelfieChip(steps: Int) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(StepqColors.Ink)
+            .clickable(onClickLabel = "Step selfie", role = androidx.compose.ui.semantics.Role.Button) {
+                com.stepq.app.ui.selfie.StepSelfie.show(steps = steps)
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Step selfie · ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps", style = StepqType.SmallStrong, color = StepqColors.White)
+    }
+}
+
 @Composable
 private fun Section(title: String, hint: String) {
     Spacer(Modifier.height(20.dp))
@@ -319,6 +341,7 @@ private fun HowItWorks() {
         Text("⏳  Haven't shared with them yet today? The streak ends at midnight.", style = StepqType.Small, color = StepqColors.Muted)
         Text("🎉  Milestones at 3, 7, 30, 100 and 365 days, with a badge for each: 🌱 ⚡ 🏅 💯 🏔️", style = StepqType.Small, color = StepqColors.Muted)
         Text("💬  Tap a friend to open your streak chat: every day's steps you both shared.", style = StepqType.Small, color = StepqColors.Muted)
+        Text("📸  Snap your steps from a chat: a selfie with your step count that also keeps the streak.", style = StepqType.Small, color = StepqColors.Muted)
         Text("Each friend's streak is separate, so you can keep many going at once.", style = StepqType.Small, color = StepqColors.Muted)
     }
 }

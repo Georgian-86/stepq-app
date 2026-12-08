@@ -2,6 +2,8 @@ package com.stepq.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -227,7 +229,11 @@ private fun Footer(row: StreakRow, mySteps: Int, sharing: Boolean, first: String
                 Text("Shared today. Come back tomorrow to keep it going.", style = StepqType.SmallStrong, color = StepqColors.Deep)
             }
             Spacer(Modifier.height(8.dp))
-            StepqButton("Update with ${formatSteps(mySteps)} steps", onShare, loading = sharing, style = com.stepq.app.ui.components.StepqButtonStyle.Outline)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SnapButton(row, mySteps, onShare)
+                Spacer(Modifier.width(10.dp))
+                StepqButton("Update with ${formatSteps(mySteps)} steps", onShare, Modifier.weight(1f), loading = sharing, style = com.stepq.app.ui.components.StepqButtonStyle.Outline)
+            }
         } else {
             if (row.streak > 0) {
                 Text(
@@ -237,7 +243,35 @@ private fun Footer(row: StreakRow, mySteps: Int, sharing: Boolean, first: String
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
-            StepqButton("Share today's ${formatSteps(mySteps)} steps", onShare, loading = sharing)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SnapButton(row, mySteps, onShare)
+                Spacer(Modifier.width(10.dp))
+                StepqButton("Share today's ${formatSteps(mySteps)} steps", onShare, Modifier.weight(1f), loading = sharing)
+            }
         }
+    }
+}
+
+/**
+ * Snap your steps: the step selfie camera with our streak and today's steps on the sticker.
+ * Sharing or saving the photo also shares today's steps with this friend.
+ */
+@Composable
+private fun SnapButton(row: StreakRow, mySteps: Int, onShare: () -> Unit) {
+    Box(
+        Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(StepqColors.Ink)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Snap your steps for ${row.person.displayName}") {
+                com.stepq.app.ui.selfie.StepSelfie.show(
+                    com.stepq.app.ui.selfie.SelfieFriend(row.person.id, row.person.displayName, if (row.sharedToday) row.streak - 1 else row.streak, onShare),
+                    steps = mySteps,
+                )
+            }
+            .semantics { contentDescription = "Snap your steps" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(24.dp))
     }
 }

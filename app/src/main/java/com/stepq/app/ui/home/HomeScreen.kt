@@ -381,19 +381,19 @@ private fun ScoreBadge(score: Int) {
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Tilted forward, mid-stride, with a small rock every few seconds.
+        // Tilted 45° clockwise, toe down, with a small rock every few seconds.
         val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "shoe")
         val angle by sway.animateFloat(
-            initialValue = -24f,
-            targetValue = -24f,
+            initialValue = 45f,
+            targetValue = 45f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
                 androidx.compose.animation.core.keyframes {
                     durationMillis = 4000
-                    -24f at 0
-                    -24f at 3000
-                    -34f at 3250
-                    -16f at 3550
-                    -24f at 3800
+                    45f at 0
+                    45f at 3000
+                    35f at 3250
+                    53f at 3550
+                    45f at 3800
                 },
             ),
             label = "shoeAngle",

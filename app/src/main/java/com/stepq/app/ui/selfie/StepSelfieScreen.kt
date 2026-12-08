@@ -137,6 +137,7 @@ fun StepSelfieScreen(onClose: () -> Unit) {
     var flash by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var streakKept by remember { mutableStateOf(false) }
     val capture = remember { mutableStateOf<ImageCapture?>(null) }
     val shutterFlash = remember { Animatable(0f) }
 
@@ -188,7 +189,7 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                 else -> Box(Modifier.fillMaxSize().background(Brush.linearGradient(backdrops[0])))
             }
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !reviewing) { page ->
-                SelfieStickerLayer(SelfieSticker.entries[page], stats)
+                SelfieStickerLayer(SelfieSticker.entries[page], stats, friend = StepSelfie.friend)
             }
         }
         // The white blink when the photo is taken.
@@ -287,6 +288,14 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                         when (target) {
                             null -> message = if (saveToGallery(context, file)) "Saved to Photos › StepQ" else "Couldn't save it."
                             else -> share(context, file, target)
+                        }
+                        // Snapped from a streak chat: today's steps go to that friend too, once.
+                        StepSelfie.friend?.let { f ->
+                            if (!streakKept) {
+                                streakKept = true
+                                f.onShared()
+                                if (target == null) message = "Saved, and your steps went to ${f.name.substringBefore(' ')}"
+                            }
                         }
                     }
                 }

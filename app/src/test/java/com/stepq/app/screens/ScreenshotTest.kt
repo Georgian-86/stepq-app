@@ -249,6 +249,18 @@ class ScreenshotTest {
             com.stepq.app.ui.selfie.SelfieStickerLayer(sticker, com.stepq.app.ui.selfie.SampleStats)
         }
     }
+    @Test fun s6SelfieStreak() = snap("S6-selfie-streak-chat") {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8DA39A), androidx.compose.ui.graphics.Color(0xFF4A5B53))),
+            ),
+        ) {
+            com.stepq.app.ui.selfie.SelfieStickerLayer(
+                com.stepq.app.ui.selfie.SelfieSticker.Ring, com.stepq.app.ui.selfie.SampleStats,
+                friend = com.stepq.app.ui.selfie.SelfieFriend("a", "Arjun Mehta", 12) {},
+            )
+        }
+    }
     @Test fun s1SelfieClassic() = snapSelfie("S1-selfie-classic", com.stepq.app.ui.selfie.SelfieSticker.Classic)
     @Test fun s2SelfieRing() = snapSelfie("S2-selfie-ring", com.stepq.app.ui.selfie.SelfieSticker.Ring)
     @Test fun s3SelfiePass() = snapSelfie("S3-selfie-pass", com.stepq.app.ui.selfie.SelfieSticker.Pass)

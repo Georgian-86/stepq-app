@@ -29,7 +29,13 @@ data class SelfieStats(
 }
 
 /**
- * The step selfie camera, opened from Home and the Community feed and drawn over the whole app.
+ * A selfie taken from a streak chat: the sticker carries our streak, and sharing or saving it
+ * also shares today's steps with this friend, which keeps the streak going.
+ */
+data class SelfieFriend(val id: String, val name: String, val streak: Int, val onShared: () -> Unit)
+
+/**
+ * The step selfie camera, opened from Home, Streaks, each streak chat and the Community feed and drawn over the whole app.
  * Home keeps [stats] up to date, so the sticker always shows the steps on screen.
  */
 object StepSelfie {
@@ -39,12 +45,23 @@ object StepSelfie {
     private val _stats = MutableStateFlow(SelfieStats())
     val stats: StateFlow<SelfieStats> = _stats.asStateFlow()
 
-    fun show() {
+    /** Set while the camera was opened from a streak chat. */
+    var friend by mutableStateOf<SelfieFriend?>(null)
+        private set
+
+    /**
+     * Opens the camera. [steps] is today's count where the caller knows it (Streaks reads it
+     * itself), so the sticker never shows less than the screen it came from.
+     */
+    fun show(friend: SelfieFriend? = null, steps: Int? = null) {
+        this.friend = friend
+        if (steps != null && steps > _stats.value.steps) _stats.value = _stats.value.copy(steps = steps)
         open = true
     }
 
     fun close() {
         open = false
+        friend = null
     }
 
     fun update(stats: SelfieStats) {

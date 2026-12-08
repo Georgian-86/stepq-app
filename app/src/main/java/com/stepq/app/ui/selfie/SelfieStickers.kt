@@ -75,7 +75,7 @@ private val longDate = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGL
 
 /** The sticker for [style], laid over a full-screen photo or the live camera. */
 @Composable
-fun SelfieStickerLayer(style: SelfieSticker, stats: SelfieStats, modifier: Modifier = Modifier) {
+fun SelfieStickerLayer(style: SelfieSticker, stats: SelfieStats, modifier: Modifier = Modifier, friend: SelfieFriend? = null) {
     Box(modifier.fillMaxSize()) {
         when (style) {
             SelfieSticker.Classic -> Classic(stats)
@@ -84,6 +84,26 @@ fun SelfieStickerLayer(style: SelfieSticker, stats: SelfieStats, modifier: Modif
             SelfieSticker.Piko -> PikoSticker(stats)
             SelfieSticker.Poster -> PosterSticker(stats)
         }
+        if (friend != null) StreakTag(friend, stats, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
+    }
+}
+
+/** From a streak chat: our streak, with today's steps, at the top of every sticker. */
+@Composable
+private fun StreakTag(friend: SelfieFriend, stats: SelfieStats, modifier: Modifier) {
+    val day = friend.streak + 1
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(StepqColors.Mango)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(StreakRunner, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(18.dp))
+        Text(
+            " Day $day with ${friend.name.substringBefore(' ')} · ${formatSteps(stats.steps)} steps",
+            style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 14.sp, color = StepqColors.Ink),
+        )
     }
 }
 
