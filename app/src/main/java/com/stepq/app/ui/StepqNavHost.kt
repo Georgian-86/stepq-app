@@ -64,6 +64,16 @@ private enum class Landing { Loading, SignedOut, Onboarding, ParentConsent, Reco
 /** The shortest time the launch screen shows, so Piko and the wordmark are seen on every open. */
 const val LAUNCH_MIN_MS = 1800L
 
+/** The launch screen for someone already signed in: long enough not to flash, no longer. */
+const val LAUNCH_RETURNING_MS = 450L
+
+private const val KEY_LAST_MAIN = "last_landing_main"
+
+/** Whether this process already played the launch intro. */
+object LaunchIntro {
+    @Volatile var played = false
+}
+
 /** Signed in with a profile but no record of agreeing to the current policy. Offline: let them in. */
 private suspend fun needsReconsent(profiles: ProfileRepository): Boolean =
     profiles.hasConsent(com.stepq.app.ui.components.Legal.POLICY_VERSION).getOrNull() == false
@@ -92,7 +102,12 @@ fun StepqNavHost(
     // Each time the auth state changes, work out where the user belongs. A signed-in user
     // with no app.profiles row (new account, or confirmed their email and logged in) goes to
     // onboarding; everyone else signed in goes to the tabs.
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("launch", android.content.Context.MODE_PRIVATE)
     LaunchedEffect(authState) {
+        // Signed in and last seen on the tabs: open the tabs straight away, and check the
+        // profile, parent and policy answers in the background (moving on if one changed).
+        if (authState == AuthState.SignedIn && prefs.getBoolean(KEY_LAST_MAIN, false)) landing = Landing.Main
+        if (authState == AuthState.SignedOut) prefs.edit().remove(KEY_LAST_MAIN).apply()
         landing = when (authState) {
             AuthState.Loading -> Landing.Loading
             AuthState.SignedOut -> Landing.SignedOut
@@ -112,6 +127,10 @@ fun StepqNavHost(
     }
 
     LaunchedEffect(landing) {
+        if (landing == Landing.Main) prefs.edit().putBoolean(KEY_LAST_MAIN, true).apply()
+        if (landing == Landing.Onboarding || landing == Landing.ParentConsent || landing == Landing.Reconsent) {
+            prefs.edit().putBoolean(KEY_LAST_MAIN, false).apply()
+        }
         val current = nav.currentDestination?.route ?: return@LaunchedEffect
         val target = when (landing) {
             Landing.Main -> Routes.MAIN
@@ -126,10 +145,14 @@ fun StepqNavHost(
 
     // Every launch opens on the green screen with Piko walking, while the session and profile
     // load. It stays up at least long enough for the wordmark to rise in, so it never flashes.
-    var launchDone by remember { mutableStateOf(false) }
+    // Coming back from Recents while the app is still in memory skips the intro: it plays once
+    // per cold start, not every time the screen is rebuilt.
+    // A signed-in cold start shows it only briefly, so the app opens fast.
+    var launchDone by remember { mutableStateOf(LaunchIntro.played) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(LAUNCH_MIN_MS)
+        if (!launchDone) kotlinx.coroutines.delay(if (prefs.getBoolean(KEY_LAST_MAIN, false)) LAUNCH_RETURNING_MS else LAUNCH_MIN_MS)
         launchDone = true
+        LaunchIntro.played = true
     }
     if (landing == Landing.Loading || !launchDone) {
         SplashScreen(onLogIn = {}, onSignUp = {}, showButtons = false)

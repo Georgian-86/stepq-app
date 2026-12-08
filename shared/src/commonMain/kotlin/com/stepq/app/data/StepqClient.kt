@@ -31,7 +31,12 @@ object StepqClient {
      */
     fun create(url: String, anonKey: String, sessionStore: Settings): SupabaseClient? {
         if (anonKey.isBlank()) return null
+        var self: SupabaseClient? = null
         return createSupabaseClient(url, anonKey) {
+            // Database calls wait for a fresh sign-in (see SessionGate), so reopening the app
+            // after hours away doesn't load empty screens.
+            @OptIn(io.github.jan.supabase.annotations.SupabaseInternal::class)
+            httpConfig { install(SessionGate.plugin { self }) }
             install(Auth) {
                 sessionManager = SettingsSessionManager(sessionStore)
                 codeVerifierCache = SettingsCodeVerifierCache(sessionStore)
@@ -48,6 +53,6 @@ object StepqClient {
             }
             // Profile photos (StepQ Pro), in the private `avatars` bucket.
             install(Storage)
-        }
+        }.also { self = it }
     }
 }

@@ -20,6 +20,8 @@ import java.util.Locale
 
 data class ChallengesUiState(
     val loading: Boolean = true,
+    /** Reloading while the last data stays on screen. */
+    val refreshing: Boolean = false,
     val error: String? = null,
     val data: ChallengesData? = null,
     val joining: Boolean = false,
@@ -31,10 +33,11 @@ class ChallengesViewModel(private val repo: ChallengesRepository, private val co
     val state: StateFlow<ChallengesUiState> = _state.asStateFlow()
 
     fun refresh() {
+        _state.update { it.copy(refreshing = it.data != null) }
         viewModelScope.launch {
             repo.load(country())
-                .onSuccess { d -> _state.update { it.copy(loading = false, error = null, data = d) } }
-                .onFailure { _state.update { it.copy(loading = false, error = "Couldn't load challenges. Pull to try again.") } }
+                .onSuccess { d -> _state.update { it.copy(loading = false, refreshing = false, error = null, data = d) } }
+                .onFailure { _state.update { it.copy(loading = false, refreshing = false, error = "Couldn't load challenges. Pull to try again.") } }
         }
     }
 

@@ -173,6 +173,7 @@ fun ProfileRoute(repo: ProfileRepository, auth: AuthRepository?) {
                     ProfileAction.LogOut -> confirmLogOut = true
                     ProfileAction.Pro -> page = "pro"
                     ProfileAction.Insights -> page = "insights"
+                    ProfileAction.Retry -> vm.refresh()
                 }
             }
         }

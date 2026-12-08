@@ -143,7 +143,7 @@ fun EditProfileScreen(
             )
         },
     ) {
-        AvatarPicker(avatar, 120.dp) { avatar = it }
+        AvatarPicker(avatar, 120.dp, gender) { avatar = it }
         Spacer(Modifier.height(28.dp))
         UnderlineField(
             "Name",

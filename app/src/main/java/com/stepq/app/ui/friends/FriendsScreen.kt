@@ -130,7 +130,7 @@ fun FriendsList(
     optionsFor?.let { (person, isFriend) ->
         FriendOptionsSheet(person, isFriend, onUnfriend = { onUnfriend(person) }, onBlock = { onBlock(person) }, onDismiss = { options = null })
     }
-    PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()

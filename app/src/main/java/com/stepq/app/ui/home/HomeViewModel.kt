@@ -41,6 +41,9 @@ data class HomeUiState(
     val activeMinutes: Int = 0,
     val week: List<Int?> = List(7) { null },
     val weekAverage: Int = 0,
+    /** Every day I have steps for (up to 400 days back), for paging the week graph back. */
+    val history: Map<LocalDate, Int> = emptyMap(),
+    val today: LocalDate = LocalDate.now(),
     val friends: List<FriendRow> = emptyList(),
     val hasFriends: Boolean = false,
     val mood: PikoMood = PikoMood.Nudge,
@@ -74,10 +77,22 @@ class HomeViewModel(
             val source = reader.source()
             connected = source != StepsReader.Source.None
             val first = repo.load(today.kx)
+            // Show what the server has straight away; the phone's newer steps follow.
+            first.getOrNull()?.let { fetched ->
+                if (_state.value.loading) {
+                    data = fetched
+                    _state.value = build(fetched, today, connected)
+                }
+            }
             val me = first.getOrNull()?.me
             var local: List<DailySteps> = emptyList()
             if (connected && me != null) {
-                local = runCatching { reader.readDays(me.id, today) }
+                // Once a day, read the last 5 weeks so earlier weeks fill in on the week graph
+                // (Health Connect keeps them; the phone's own counter keeps 2 weeks).
+                val backfillKey = "${KEY_BACKFILLED}_${me.id}"
+                val backfill = prefs.getString(backfillKey, null) != today.toString()
+                local = runCatching { reader.readDays(me.id, today, if (backfill) BACKFILL_DAYS else 7) }
+                    .onSuccess { if (backfill) prefs.edit().putString(backfillKey, today.toString()).apply() }
                     .onFailure { android.util.Log.w("StepqHealth", "Couldn't read steps", it) }
                     .getOrDefault(emptyList())
                 repo.saveDays(local).onFailure { android.util.Log.w("StepqHealth", "Couldn't save steps", it) }
@@ -150,6 +165,20 @@ class HomeViewModel(
             }
             else -> PikoMood.Happy
         }
+        com.stepq.app.ui.selfie.StepSelfie.update(
+            com.stepq.app.ui.selfie.SelfieStats(
+                name = data.me.displayName,
+                steps = steps,
+                goal = goal,
+                km = (todayRow?.distanceM ?: 0) / 1000.0,
+                kcal = todayRow?.calories ?: 0,
+                activeMinutes = todayRow?.activeMinutes ?: 0,
+                week = week,
+                bestStreak = streakCounts(data).values.maxOrNull() ?: 0,
+                day = today,
+                time = LocalTime.now(),
+            ),
+        )
         return HomeUiState(
             loading = false,
             dateLabel = today.format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)),
@@ -166,6 +195,8 @@ class HomeViewModel(
             activeMinutes = todayRow?.activeMinutes ?: 0,
             week = week,
             weekAverage = weekAverage(week),
+            history = data.myDays.associate { LocalDate.parse(it.day) to it.steps },
+            today = today,
             friends = friendRows(data, steps),
             hasFriends = data.friendsToday.isNotEmpty(),
             mood = mood,
@@ -227,6 +258,8 @@ class HomeViewModel(
 
     private companion object {
         const val KEY_CELEBRATED = "celebrated_day"
+        const val KEY_BACKFILLED = "backfilled_day"
+        const val BACKFILL_DAYS = 35
         const val UPLOAD_EVERY_MS = 60_000L
     }
 }

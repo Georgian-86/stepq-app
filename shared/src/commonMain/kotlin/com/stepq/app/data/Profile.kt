@@ -36,7 +36,11 @@ data class AvatarConfig(
     val isFemale: Boolean get() = if (body >= 0) body == 1 else style == 1 || style == 2
 
     /** The figure and hair that match a gender, keeping every other choice. */
-    fun forGender(gender: String?): AvatarConfig = copy(style = defaultHairStyle(gender), body = defaultBody(gender))
+    fun forGender(gender: String?): AvatarConfig = copy(
+        style = defaultHairStyle(gender),
+        body = defaultBody(gender),
+        facialHair = if (gender == "female") 0 else facialHair,
+    )
 }
 
 /** The hair style that matches a gender: long for female, short for everyone else. */

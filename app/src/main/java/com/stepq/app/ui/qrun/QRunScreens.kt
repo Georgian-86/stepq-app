@@ -107,7 +107,7 @@ fun QRunList(
     val data = state.data
     var searchingPlace by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+        com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             Column(
                 Modifier
                     .fillMaxSize()

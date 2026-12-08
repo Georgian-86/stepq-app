@@ -15,6 +15,8 @@ data class ProfileStats(val bestDay: Int, val kmSoFar: Int, val score: Int = 0)
 
 data class ProfileUiState(
     val loading: Boolean = true,
+    /** Reloading while the last profile stays on screen. */
+    val refreshing: Boolean = false,
     val error: String? = null,
     val profile: Profile? = null,
     val stats: ProfileStats = ProfileStats(0, 0),
@@ -45,16 +47,27 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     fun refresh() {
+        _state.update { it.copy(refreshing = it.profile != null, loading = it.profile == null, error = null) }
         viewModelScope.launch {
-            val profile = repo.mine()
+            // A slow network right after reopening: try once more before showing an error.
+            var profile = repo.mine()
+            if (profile.getOrNull() == null) {
+                kotlinx.coroutines.delay(1_500)
+                profile = repo.mine()
+            }
             val days = repo.myDays().getOrDefault(emptyList())
             val waitlist = repo.onProWaitlist().getOrDefault(false)
             val score = repo.score()
             profile
                 .onSuccess { p ->
+                    if (p == null) {
+                        _state.update { it.copy(loading = false, refreshing = false, error = if (it.profile == null) "Couldn't load your profile. Check your connection and try again." else null) }
+                        return@onSuccess
+                    }
                     _state.update {
                         it.copy(
                             loading = false,
+                            refreshing = false,
                             error = null,
                             profile = p,
                             stats = profileStats(days, p?.dailyGoal ?: 8000, score),
@@ -62,7 +75,7 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
                         )
                     }
                 }
-                .onFailure { _state.update { it.copy(loading = false, error = "Couldn't load your profile. Try again.") } }
+                .onFailure { _state.update { it.copy(loading = false, refreshing = false, error = "Couldn't load your profile. Try again.") } }
         }
     }
 
