@@ -2,6 +2,7 @@ package com.stepq.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +76,11 @@ fun StreakChatScreen(
 
     Column(Modifier.fillMaxSize().background(StepqColors.White)) {
         Header(row, today, onBack)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        com.stepq.app.ui.components.StepqRefreshBox(onRefresh = { reloads++ }, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // Scrollable even when short, so pulling down to refresh works on every state.
+            if (days.isNullOrEmpty()) androidx.compose.foundation.layout.Spacer(
+                Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            )
             when {
                 shares == null -> com.stepq.app.ui.components.SkeletonList(rows = 5, modifier = Modifier.align(Alignment.TopCenter).padding(20.dp))
                 days.isNullOrEmpty() -> Column(

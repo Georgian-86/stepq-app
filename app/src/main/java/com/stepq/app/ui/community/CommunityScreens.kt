@@ -110,7 +110,7 @@ fun CommunityFeed(
     }
     LaunchedEffect(nearEnd, feed.posts.size) { if (nearEnd) onLoadMore() }
 
-    PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             item(key = "compose") { ComposePrompt(state.me, onCompose) }
             item(key = "scopes") { ScopeChips(state.scope, onScope) }
@@ -278,6 +278,7 @@ fun ThreadScreen(
     onTyping: () -> Unit,
     onBack: () -> Unit,
     focusReply: Boolean = false,
+    onRefresh: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     var reply by rememberSaveable(state.postId) { mutableStateOf("") }
@@ -300,7 +301,8 @@ fun ThreadScreen(
             Text("Thread", style = StepqType.Heading, color = StepqColors.Ink)
         }
         PostDivider()
-        LazyColumn(Modifier.weight(1f)) {
+        com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, busy = state.loading, modifier = Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize()) {
             val above = state.above
             items(above, key = { "above:${it.id}" }) { p ->
                 PostRow(p, here, lineAbove = p != above.first(), lineBelow = true, showReplyingTo = false)
@@ -357,6 +359,7 @@ fun ThreadScreen(
                     }
                 }
             }
+        }
         }
         if (state.main != null) {
             PostDivider()

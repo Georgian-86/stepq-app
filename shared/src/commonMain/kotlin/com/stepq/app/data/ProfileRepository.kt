@@ -53,6 +53,7 @@ class ProfileRepository(private val client: SupabaseClient?) {
 
     suspend fun mine(): Result<Profile?> = runCatching {
         val c = requireClient()
+        SessionGate.freshToken(c)
         val id = currentUserId() ?: return@runCatching null
         val p = c.postgrest["profiles"].select { filter { eq("id", id) } }.decodeSingleOrNull<Profile>()
             ?: return@runCatching null

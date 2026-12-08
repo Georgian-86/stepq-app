@@ -47,14 +47,23 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     fun refresh() {
-        _state.update { it.copy(refreshing = it.profile != null) }
+        _state.update { it.copy(refreshing = it.profile != null, loading = it.profile == null, error = null) }
         viewModelScope.launch {
-            val profile = repo.mine()
+            // A slow network right after reopening: try once more before showing an error.
+            var profile = repo.mine()
+            if (profile.getOrNull() == null) {
+                kotlinx.coroutines.delay(1_500)
+                profile = repo.mine()
+            }
             val days = repo.myDays().getOrDefault(emptyList())
             val waitlist = repo.onProWaitlist().getOrDefault(false)
             val score = repo.score()
             profile
                 .onSuccess { p ->
+                    if (p == null) {
+                        _state.update { it.copy(loading = false, refreshing = false, error = if (it.profile == null) "Couldn't load your profile. Check your connection and try again." else null) }
+                        return@onSuccess
+                    }
                     _state.update {
                         it.copy(
                             loading = false,

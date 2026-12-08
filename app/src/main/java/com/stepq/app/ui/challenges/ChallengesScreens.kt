@@ -79,7 +79,7 @@ fun ChallengesScreen(
     onOpen: (String) -> Unit,
     today: LocalDate = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")),
 ) {
-    PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, busy = state.loading || state.refreshing, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
         Column(
             Modifier
                 .fillMaxSize()

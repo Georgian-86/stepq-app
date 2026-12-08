@@ -66,11 +66,12 @@ import com.stepq.app.ui.theme.StepqDimens
 import com.stepq.app.ui.theme.StepqType
 
 /** What a Profile row opens. */
-enum class ProfileAction { EditProfile, Account, Goal, ConnectedApps, Notifications, Privacy, Help, LogOut, Pro, Insights }
+enum class ProfileAction { EditProfile, Account, Goal, ConnectedApps, Notifications, Privacy, Help, LogOut, Pro, Insights, Retry }
 
 /** A26 Profile. */
 @Composable
 fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app.data.MyPlan? = null, onAction: (ProfileAction) -> Unit) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = { onAction(ProfileAction.Retry) }, busy = state.loading || state.refreshing, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
     Column(
         Modifier
             .fillMaxSize()
@@ -88,6 +89,10 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
                 ProfileSkeleton()
             } else {
                 Text(state.error ?: "Couldn't load your profile.", style = StepqType.Body, color = StepqColors.TomatoText, modifier = Modifier.padding(top = 16.dp))
+                Spacer(Modifier.height(12.dp))
+                com.stepq.app.ui.components.StepqButton("Try again", { onAction(ProfileAction.Retry) }, style = com.stepq.app.ui.components.StepqButtonStyle.Outline)
+                Spacer(Modifier.height(12.dp))
+                com.stepq.app.ui.components.StepqButton("Log out", { onAction(ProfileAction.LogOut) }, style = com.stepq.app.ui.components.StepqButtonStyle.Outline)
             }
         } else {
             Spacer(Modifier.height(16.dp))
@@ -131,6 +136,7 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
             Item(Icons.AutoMirrored.Outlined.Logout, "Log out", color = StepqColors.TomatoText, chevron = false) { onAction(ProfileAction.LogOut) }
         }
         Spacer(Modifier.height(24.dp))
+    }
     }
 }
 

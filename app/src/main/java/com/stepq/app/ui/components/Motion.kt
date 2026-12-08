@@ -35,6 +35,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -394,4 +396,43 @@ fun SuccessReveal(onDone: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * Pull down to refresh, the same on every page. The spinner stays while [busy] (the page's own
+ * loading flag) is true, and at least long enough to be seen, then tucks itself away.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun StepqRefreshBox(
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    var spinning by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val currentBusy by androidx.compose.runtime.rememberUpdatedState(busy)
+    LaunchedEffect(spinning) {
+        if (!spinning) return@LaunchedEffect
+        kotlinx.coroutines.delay(700)
+        kotlinx.coroutines.withTimeoutOrNull(15_000) { androidx.compose.runtime.snapshotFlow { currentBusy }.first { !it } }
+        spinning = false
+    }
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = spinning,
+        onRefresh = { spinning = true; onRefresh() },
+        modifier = modifier,
+        state = state,
+        indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = state,
+                isRefreshing = spinning,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                containerColor = StepqColors.White,
+                color = StepqColors.Deep,
+            )
+        },
+        content = content,
+    )
 }

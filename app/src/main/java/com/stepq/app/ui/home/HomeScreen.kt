@@ -102,10 +102,10 @@ fun HomeScreen(
             celebrate = true
         }
     }
-    PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, busy = state.loading, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
         if (state.loading && state.steps == 0) {
             HomeSkeleton()
-            return@PullToRefreshBox
+            return@StepqRefreshBox
         }
         Column(
             Modifier

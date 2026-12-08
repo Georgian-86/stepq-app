@@ -76,6 +76,7 @@ fun StreaksScreen(
     onPinBff: (String?) -> Unit = {},
     /** Loads the streak chat with one friend; none without it. */
     loadChat: (suspend (friendId: String) -> Result<List<com.stepq.app.data.StepShare>>)? = null,
+    onRefresh: () -> Unit = {},
 ) {
     val groups = streakGroups(state.shareTo, state.streaks, state.sharedTodayWith)
     // The friend whose streak chat is open, Snapchat style; null for the list.
@@ -99,7 +100,7 @@ fun StreaksScreen(
     var pickBff by remember { mutableStateOf(false) }
     val canPin = plan?.has(com.stepq.app.data.MyPlan.F.PIN_BFF) == true
     val top = topStreakFriend(groups, plan?.bffId, canPin)
-    Box(Modifier.fillMaxSize().background(StepqColors.White)) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, busy = state.loading, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -377,6 +378,7 @@ fun StreaksSection(repo: com.stepq.app.data.HomeRepository, onAddFriend: () -> U
         onRestore = vm::restore,
         onPinBff = vm::pinBff,
         loadChat = { id -> repo.streakChat(id) },
+        onRefresh = vm::refresh,
     )
 }
 

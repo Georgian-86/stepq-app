@@ -93,11 +93,20 @@ fun InsightsScreen(
     val ranges = listOf(7 to "7D", 30 to "30D", 90 to "90D", 365 to "1Y")
     var span by rememberSaveable { mutableStateOf(if ((allowed ?: 365) >= 30) 30 else 7) }
     var history by remember { mutableStateOf<List<HistoryDay>?>(null) }
+    var reloads by remember { mutableStateOf(0) }
+    var reloading by remember { mutableStateOf(false) }
     LaunchedEffect(span) {
         history = null
         // Twice the range, for "vs last week/month" (the server caps it at the plan's history).
         history = load(span * 2)
     }
+    LaunchedEffect(reloads) {
+        if (reloads == 0) return@LaunchedEffect
+        reloading = true
+        history = load(span * 2)
+        reloading = false
+    }
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = { reloads++ }, busy = reloading, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
     Column(
         Modifier.fillMaxSize().background(StepqColors.White).verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp),
     ) {
@@ -225,6 +234,7 @@ fun InsightsScreen(
             Text("Your plan shows the last ${historyLabel(allowed)}. Pro shows up to a year.", style = StepqType.Small, color = StepqColors.Muted)
         }
         Spacer(Modifier.height(24.dp))
+    }
     }
 }
 
