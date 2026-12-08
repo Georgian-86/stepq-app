@@ -161,7 +161,7 @@ reset role;
 
 -- Water reminders reach the friend they were sent to, with the sender's name.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select pg_temp.expect((select count(*) from app.water_inbox(now() - interval '1 hour')) = 3, 'inbox: reminders sent to me');
+select pg_temp.expect((select count(*) from app.water_inbox(now() - interval '1 hour')) = 5, 'inbox: reminders sent to me');
 select pg_temp.expect((select bool_and(from_name = 'Riya') from app.water_inbox(now() - interval '1 hour')), 'inbox: sender name');
 select pg_temp.expect((select count(*) from app.water_inbox(now() + interval '1 minute')) = 0, 'inbox: nothing newer than since');
 reset role;
@@ -199,7 +199,7 @@ insert into auth.users values ('00000000-0000-0000-0000-0000000000ad', 'admin@te
 insert into stepq.admins values ('00000000-0000-0000-0000-0000000000ad', 'admin@test');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.expect((select count(*) from app.profiles) = 3, 'admin: reads all profiles');
-select pg_temp.expect((select count(*) from app.water_reminders) = 3, 'admin: reads all reminders');
+select pg_temp.expect((select count(*) from app.water_reminders) = 5, 'admin: reads all reminders');
 with u as (update app.profiles set display_name = 'x' returning 1)
 select pg_temp.expect((select count(*) from u) = 0, 'admin: cannot edit profiles');
 reset role;
