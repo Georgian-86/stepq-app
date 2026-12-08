@@ -74,6 +74,19 @@ enum class AvatarPart(val label: String) {
                 AvatarChoices.Shapes("Extras", AvatarArt.extras, { it.extra }) { c, i -> c.copy(extra = i) },
             )
         }
+
+    /** The rows of this tab for someone of [gender]: no facial hair for the female figure. */
+    fun choicesFor(gender: String?): List<AvatarChoices> =
+        if (this == Face && gender == "female") choices.filter { it.label != "Facial hair" } else choices
+
+    companion object {
+        /**
+         * The tabs for someone of [gender]. Male and female get the figure that matches their
+         * answer, with no Body tab to switch it; other answers choose the figure themselves.
+         */
+        fun tabsFor(gender: String?): List<AvatarPart> =
+            if (gender == "male" || gender == "female") entries.filter { it != Body } else entries
+    }
 }
 
 /** The round avatar from A08, drawn from the shared [AvatarArt] shapes on a mint disc. */

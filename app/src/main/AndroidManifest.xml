@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Step selfie: the full-screen camera with today's steps on a sticker. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Add friends: find contacts already on StepQ. Asked only when the person taps "Find contacts". -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -20,6 +23,13 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
+    <!-- Step selfie share buttons check whether these apps are installed. -->
+    <queries>
+        <package android:name="com.instagram.android" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.snapchat.android" />
+    </queries>
+
     <application
         android:name=".StepqApplication"
         android:enableOnBackInvokedCallback="true"
@@ -30,6 +40,17 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Stepq">
+
+        <!-- Step selfies are shared to other apps from the cache through this provider. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

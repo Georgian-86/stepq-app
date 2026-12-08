@@ -62,6 +62,11 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
         sent to StreakScore.friendStreaks(db, day)
     }
 
+    /** The streak chat with one friend: every day either of us shared steps with the other. */
+    suspend fun streakChat(friendId: String): Result<List<StepShare>> = runCatching {
+        StreakScore.chat((client ?: throw NotConfiguredException()).postgrest, friendId)
+    }
+
     /** Saves days read from Health Connect. One upsert; RLS only lets the user write their own. */
     suspend fun saveDays(days: List<DailySteps>): Result<Unit> = runCatching {
         if (days.isEmpty()) return@runCatching

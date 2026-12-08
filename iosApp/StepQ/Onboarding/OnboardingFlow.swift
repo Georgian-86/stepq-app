@@ -144,6 +144,7 @@ private struct AboutYouStep: View {
                     draft.gender = g.0
                     draft.look.style = Int(model.api.defaultHairStyle(gender: g.0))
                     draft.look.body = Int(model.api.defaultBody(gender: g.0))
+                    if g.0 == "female" { draft.look.facialHair = 0 }
                 } label: {
                     HStack {
                         Text(g.1).font(Typo.body).foregroundStyle(Palette.ink)
@@ -184,14 +185,18 @@ enum AvatarTab: String, CaseIterable, Identifiable {
 /// Same choices as Android's AvatarPicker; the options come from the shared AvatarArt.
 struct AvatarPicker: View {
     @Bindable var draft: OnboardingDraft
-    @State private var tab: AvatarTab = .body
+    @State private var tab: AvatarTab = .hair
     private let art = AvatarArt.shared
+
+    /// Male and female answers draw their own figure, with no Body tab to switch it.
+    private var fixedFigure: Bool { draft.gender == "male" || draft.gender == "female" }
+    private var tabs: [AvatarTab] { AvatarTab.allCases.filter { !fixedFigure || $0 != .body } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(AvatarTab.allCases) { t in
+                    ForEach(tabs) { t in
                         Button(t.rawValue) { tab = t }
                             .font(Typo.bodyStrong)
                             .padding(.horizontal, 16).frame(minHeight: 40)
@@ -217,7 +222,9 @@ struct AvatarPicker: View {
                 swatches("Colour", art.headband, \.headband)
             case .face:
                 shapes("Glasses", art.eyewear, \.eyewear)
-                shapes("Facial hair", art.facialHair, \.facialHair)
+                if draft.gender != "female" {
+                    shapes("Facial hair", art.facialHair, \.facialHair)
+                }
             case .extras:
                 shapes("Extras", art.extras, \.extra)
             }

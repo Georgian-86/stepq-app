@@ -81,6 +81,7 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
     ) {
         Spacer(Modifier.height(12.dp))
         Text("Profile", style = StepqType.Title, color = StepqColors.Ink)
+        com.stepq.app.ui.components.RefreshingBar(state.refreshing, Modifier.padding(top = 8.dp))
         val p = state.profile
         if (p == null) {
             if (state.loading) {
@@ -262,5 +263,5 @@ const val GOAL_STEP = 500
 
 @Composable
 private fun ProfileSkeleton() {
-    com.stepq.app.ui.components.PikoLoader(Modifier.padding(top = 60.dp), pikoSize = 120.dp)
+    com.stepq.app.ui.components.ProfileSkeleton(Modifier.padding(top = 16.dp))
 }

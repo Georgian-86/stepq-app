@@ -15,6 +15,8 @@ data class ProfileStats(val bestDay: Int, val kmSoFar: Int, val score: Int = 0)
 
 data class ProfileUiState(
     val loading: Boolean = true,
+    /** Reloading while the last profile stays on screen. */
+    val refreshing: Boolean = false,
     val error: String? = null,
     val profile: Profile? = null,
     val stats: ProfileStats = ProfileStats(0, 0),
@@ -45,6 +47,7 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     fun refresh() {
+        _state.update { it.copy(refreshing = it.profile != null) }
         viewModelScope.launch {
             val profile = repo.mine()
             val days = repo.myDays().getOrDefault(emptyList())
@@ -55,6 +58,7 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
                     _state.update {
                         it.copy(
                             loading = false,
+                            refreshing = false,
                             error = null,
                             profile = p,
                             stats = profileStats(days, p?.dailyGoal ?: 8000, score),
@@ -62,7 +66,7 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
                         )
                     }
                 }
-                .onFailure { _state.update { it.copy(loading = false, error = "Couldn't load your profile. Try again.") } }
+                .onFailure { _state.update { it.copy(loading = false, refreshing = false, error = "Couldn't load your profile. Try again.") } }
         }
     }
 

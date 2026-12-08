@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
                             StepqNavHost(app.auth, app.profiles, app.home, app.friends, app.groups, app.challenges, app.qruns, app.community)
                         }
                         InAppHost(app.auth, app.profiles)
+                        if (report == null) com.stepq.app.ui.selfie.StepSelfieHost()
                     }
                 }
             }

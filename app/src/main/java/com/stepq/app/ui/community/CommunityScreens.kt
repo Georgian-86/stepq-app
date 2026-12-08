@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -179,17 +180,32 @@ private fun ComposePrompt(me: Profile?, onCompose: (Boolean) -> Unit) {
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(StepqColors.LeafSoft)
-                .clickable(onClickLabel = "Share today's steps", role = Role.Button) { onCompose(true) }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Share today's steps", style = StepqType.SmallStrong, color = StepqColors.Deep)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(StepqColors.LeafSoft)
+                    .clickable(onClickLabel = "Share today's steps", role = Role.Button) { onCompose(true) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Share today's steps", style = StepqType.SmallStrong, color = StepqColors.Deep)
+            }
+            // The step selfie camera: a photo with today's steps on a StepQ sticker.
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(StepqColors.Ink)
+                    .clickable(onClickLabel = "Step selfie", role = Role.Button) { com.stepq.app.ui.selfie.StepSelfie.show() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Step selfie", style = StepqType.SmallStrong, color = StepqColors.White)
+            }
         }
     }
 }

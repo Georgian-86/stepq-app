@@ -89,13 +89,14 @@ fun ChallengesScreen(
         ) {
             Spacer(Modifier.height(12.dp))
             Text("Challenges", style = StepqType.Title, color = StepqColors.Ink)
+            com.stepq.app.ui.components.RefreshingBar(state.refreshing, Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(16.dp))
             Switch(monthly, onPeriod)
             Spacer(Modifier.height(16.dp))
             val data = state.data
             PeriodCard(today, monthly, data?.let { rankingScope(it.country, if (monthly) it.monthlyCount else it.weeklyCount) })
             when {
-                data == null && state.loading -> com.stepq.app.ui.components.SkeletonList(rows = 6, modifier = Modifier.padding(top = 16.dp))
+                data == null && state.loading -> com.stepq.app.ui.components.PodiumSkeleton(Modifier.padding(top = 20.dp))
                 data == null -> Text(state.error ?: "Couldn't load challenges.", style = StepqType.Body, color = StepqColors.TomatoText, modifier = Modifier.padding(top = 16.dp))
                 else -> {
                     val board = if (monthly) data.monthly else data.weekly

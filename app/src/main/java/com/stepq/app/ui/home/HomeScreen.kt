@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.stepq.app.ui.components.AnimatedSteps
@@ -129,12 +135,7 @@ fun HomeScreen(
                 StatCard(Icons.Outlined.Schedule, state.activeMinutes.toString(), "active min", Modifier.weight(1f))
             }
             Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("This week", style = StepqType.Subheading, color = StepqColors.Ink, modifier = Modifier.weight(1f))
-                Text("avg ${formatSteps(state.weekAverage)}", style = StepqType.SmallStrong, color = StepqColors.Muted)
-            }
-            Spacer(Modifier.height(10.dp))
-            Column(Modifier.appear(2)) { WeekBars(state.week, state.goal) }
+            Column(Modifier.appear(2)) { WeekPager(state) }
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Friends today", style = StepqType.Subheading, color = StepqColors.Ink, modifier = Modifier.weight(1f))
@@ -197,6 +198,8 @@ private fun Header(state: HomeUiState) {
             )
         }
         // No overall streak here: streaks are per friend, shown next to each friend below.
+        SelfieButton()
+        Spacer(Modifier.width(8.dp))
         ScoreBadge(state.score)
     }
 }
@@ -351,6 +354,22 @@ internal fun ShareSheet(state: HomeUiState, preselected: Set<String>? = null, on
     }
 }
 
+/** Opens the step selfie camera: a photo with today's steps on a sticker, to share anywhere. */
+@Composable
+private fun SelfieButton() {
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(StepqColors.Mint)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Step selfie") { com.stepq.app.ui.selfie.StepSelfie.show() }
+            .semantics { contentDescription = "Take a step selfie" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(18.dp))
+    }
+}
+
 /** The StepQ score in the top-right corner, with a shoe. */
 @Composable
 private fun ScoreBadge(score: Int) {
@@ -362,7 +381,29 @@ private fun ScoreBadge(score: Int) {
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_shoe), contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(18.dp))
+        // Tilted forward, mid-stride, with a small rock every few seconds.
+        val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "shoe")
+        val angle by sway.animateFloat(
+            initialValue = -24f,
+            targetValue = -24f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.keyframes {
+                    durationMillis = 4000
+                    -24f at 0
+                    -24f at 3000
+                    -34f at 3250
+                    -16f at 3550
+                    -24f at 3800
+                },
+            ),
+            label = "shoeAngle",
+        )
+        Icon(
+            painterResource(R.drawable.ic_shoe),
+            contentDescription = null,
+            tint = StepqColors.Deep,
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = angle },
+        )
         Spacer(Modifier.width(5.dp))
         Text(score.toString(), style = StepqType.SmallStrong, color = StepqColors.Ink)
     }
@@ -395,10 +436,57 @@ private fun StatCard(icon: ImageVector, value: String, label: String, modifier: 
 
 private val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
 
+/**
+ * The week graph, paged by week: swipe right (or tap ‹) for earlier weeks, back to this week
+ * with ›. Each page has its own average and the days that reached the goal.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun WeekBars(week: List<Int?>, goal: Int) {
+private fun WeekPager(state: HomeUiState) {
+    val weeks = remember(state.history, state.today) { weeksOfHistory(state.history, state.today) }
+    // Page 0 is this week; the pager is reversed so earlier weeks sit to the left.
+    val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { weeks })
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val page = pager.currentPage
+    val bars = if (page == 0) state.week else weekBars(state.history, state.today, page)
+    val goalDays = bars.count { it != null && it >= state.goal && state.goal > 0 }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(weekLabel(state.today, page), style = StepqType.Subheading, color = StepqColors.Ink)
+            Text(
+                "avg ${formatSteps(weekAverage(bars))} · goal hit $goalDays of ${bars.count { it != null }} days",
+                style = StepqType.Small, color = StepqColors.Muted,
+            )
+        }
+        WeekArrow(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Earlier week", enabled = page < weeks - 1) {
+            scope.launch { pager.animateScrollToPage(page + 1) }
+        }
+        WeekArrow(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Later week", enabled = page > 0) {
+            scope.launch { pager.animateScrollToPage(page - 1) }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    androidx.compose.foundation.pager.HorizontalPager(
+        state = pager,
+        reverseLayout = true,
+        modifier = Modifier.fillMaxWidth(),
+    ) { p ->
+        val pageBars = if (p == 0) state.week else weekBars(state.history, state.today, p)
+        Column { WeekBars(pageBars, state.goal, isCurrentWeek = p == 0) }
+    }
+}
+
+@Composable
+private fun WeekArrow(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
+        Icon(icon, contentDescription = label, tint = if (enabled) StepqColors.Ink else StepqColors.Line)
+    }
+}
+
+@Composable
+private fun WeekBars(week: List<Int?>, goal: Int, isCurrentWeek: Boolean = true) {
     val max = maxOf(goal, week.filterNotNull().maxOrNull() ?: 0).coerceAtLeast(1)
-    val todayIndex = week.indexOfLast { it != null }
+    val todayIndex = if (isCurrentWeek) week.indexOfLast { it != null } else -1
     // Tapping a day shows its steps above the bar; tapping it again hides them.
     var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
     Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {

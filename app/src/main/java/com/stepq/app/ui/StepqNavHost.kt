@@ -64,6 +64,11 @@ private enum class Landing { Loading, SignedOut, Onboarding, ParentConsent, Reco
 /** The shortest time the launch screen shows, so Piko and the wordmark are seen on every open. */
 const val LAUNCH_MIN_MS = 1800L
 
+/** Whether this process already played the launch intro. */
+object LaunchIntro {
+    @Volatile var played = false
+}
+
 /** Signed in with a profile but no record of agreeing to the current policy. Offline: let them in. */
 private suspend fun needsReconsent(profiles: ProfileRepository): Boolean =
     profiles.hasConsent(com.stepq.app.ui.components.Legal.POLICY_VERSION).getOrNull() == false
@@ -126,10 +131,13 @@ fun StepqNavHost(
 
     // Every launch opens on the green screen with Piko walking, while the session and profile
     // load. It stays up at least long enough for the wordmark to rise in, so it never flashes.
-    var launchDone by remember { mutableStateOf(false) }
+    // Coming back from Recents while the app is still in memory skips the intro: it plays once
+    // per cold start, not every time the screen is rebuilt.
+    var launchDone by remember { mutableStateOf(LaunchIntro.played) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(LAUNCH_MIN_MS)
+        if (!launchDone) kotlinx.coroutines.delay(LAUNCH_MIN_MS)
         launchDone = true
+        LaunchIntro.played = true
     }
     if (landing == Landing.Loading || !launchDone) {
         SplashScreen(onLogIn = {}, onSignUp = {}, showButtons = false)
