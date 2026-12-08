@@ -62,13 +62,22 @@ class SmokeTest {
         fields[1].performTextInput(password)
         rule.onAllNodesWithText("Log in").onFirst().performClick()
 
-        // Home for a finished profile, the name step for a new one.
-        waitFor("Home or onboarding after log-in", hasText("This week") or hasText("What should Piko call you?"), 45_000)
+        // Home for a finished profile, the name step for a new one, or the updated-terms page for
+        // an account that hasn't agreed to the current terms. The test doesn't agree for it: that
+        // would write a consent record on the live account, so the terms page is as far as it goes.
+        waitFor("Home, onboarding or updated terms after log-in", afterLogIn, 45_000)
         // Let Home load, sync and draw for a while: a crash here fails the run.
         Thread.sleep(10_000)
-        waitFor("still on Home or onboarding", hasText("This week") or hasText("What should Piko call you?"), 5_000)
-        val home = rule.onAllNodesWithText("This week").fetchSemanticsNodes().isNotEmpty()
-        Log.i(TAG, if (home) "Logged in: reached Home" else "Logged in: reached onboarding (name step)")
+        waitFor("still on Home, onboarding or updated terms", afterLogIn, 5_000)
+        fun shows(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        Log.i(
+            TAG,
+            when {
+                shows("This week") -> "Logged in: reached Home"
+                shows(TERMS_TITLE) -> "Logged in: reached the updated terms page (the test account hasn't agreed to the current terms)"
+                else -> "Logged in: reached onboarding (name step)"
+            },
+        )
     }
 
     /** Waits for [matcher]; on a timeout, logs what the screen shows so CI says where it stuck. */
@@ -95,7 +104,10 @@ class SmokeTest {
         }
     }
 
+    private val afterLogIn = hasText("This week") or hasText("What should Piko call you?") or hasText(TERMS_TITLE)
+
     private companion object {
         const val TAG = "StepqSmoke"
+        const val TERMS_TITLE = "We've updated our terms"
     }
 }
