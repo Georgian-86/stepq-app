@@ -42,7 +42,7 @@ class SmokeTest {
 
     @Test fun opensAndLogsIn() {
         // Signed out shows the splash; a saved session goes straight to Home.
-        rule.waitUntilAtLeastOneExists(hasText("Log in") or hasText("This week"), 30_000)
+        waitFor("start screen", hasText("Log in") or hasText("This week"), 30_000)
 
         val email = args.getString("email").orEmpty()
         val password = args.getString("password").orEmpty()
@@ -56,22 +56,43 @@ class SmokeTest {
         }
 
         rule.onAllNodesWithText("Log in").onFirst().performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction(), 10_000)
+        waitFor("log-in form", hasSetTextAction(), 10_000)
         val fields = rule.onAllNodes(hasSetTextAction())
         fields[0].performTextInput(email)
         fields[1].performTextInput(password)
         rule.onAllNodesWithText("Log in").onFirst().performClick()
 
         // Home for a finished profile, the name step for a new one.
-        rule.waitUntilAtLeastOneExists(
-            hasText("This week") or hasText("What should Piko call you?"),
-            45_000,
-        )
+        waitFor("Home or onboarding after log-in", hasText("This week") or hasText("What should Piko call you?"), 45_000)
         // Let Home load, sync and draw for a while: a crash here fails the run.
         Thread.sleep(10_000)
-        rule.waitUntilAtLeastOneExists(hasText("This week") or hasText("What should Piko call you?"), 5_000)
+        waitFor("still on Home or onboarding", hasText("This week") or hasText("What should Piko call you?"), 5_000)
         val home = rule.onAllNodesWithText("This week").fetchSemanticsNodes().isNotEmpty()
         Log.i(TAG, if (home) "Logged in: reached Home" else "Logged in: reached onboarding (name step)")
+    }
+
+    /** Waits for [matcher]; on a timeout, logs what the screen shows so CI says where it stuck. */
+    private fun waitFor(step: String, matcher: androidx.compose.ui.test.SemanticsMatcher, timeoutMs: Long) {
+        try {
+            rule.waitUntilAtLeastOneExists(matcher, timeoutMs)
+            Log.i(TAG, "Reached: $step")
+        } catch (e: Throwable) {
+            val texts = runCatching {
+                rule.onAllNodes(androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.isRoot()).not(), useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .flatMap { n ->
+                        val c = n.config
+                        val t = if (androidx.compose.ui.semantics.SemanticsProperties.Text in c) c[androidx.compose.ui.semantics.SemanticsProperties.Text].map { it.text } else emptyList()
+                        val d = if (androidx.compose.ui.semantics.SemanticsProperties.ContentDescription in c) c[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] else emptyList()
+                        t + d
+                    }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(60)
+            }.getOrElse { listOf("(couldn't read the screen: ${it.message})") }
+            Log.e(TAG, "Stuck at: $step. On screen: ${texts.joinToString(" | ")}")
+            throw e
+        }
     }
 
     private companion object {

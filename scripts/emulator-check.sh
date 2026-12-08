@@ -14,7 +14,7 @@ fi
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "${args[@]}"
 status=$?
 echo "::group::What the smoke test reached"
-adb logcat -d -s StepqSmoke:I || true
+adb logcat -d -s StepqSmoke:* TestRunner:E || true
 echo "::endgroup::"
 
 # Screenshot of whatever the app shows after a fresh launch.
