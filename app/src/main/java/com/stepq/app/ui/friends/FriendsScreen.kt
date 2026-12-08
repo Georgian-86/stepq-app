@@ -87,7 +87,8 @@ fun FriendsHeader(section: FriendsSection, onSection: (FriendsSection) -> Unit, 
                 val selected = s == section
                 Box(
                     Modifier
-                        .weight(1f)
+                        // Longer names get more room, so "Community" fits on one line.
+                        .weight(s.label.length + 4f)
                         .height(38.dp)
                         .clip(RoundedCornerShape(19.dp))
                         .background(if (selected) StepqColors.White else StepqColors.Mint)
@@ -98,6 +99,8 @@ fun FriendsHeader(section: FriendsSection, onSection: (FriendsSection) -> Unit, 
                         s.label,
                         style = if (selected) StepqType.SmallStrong else StepqType.Small,
                         color = if (selected) StepqColors.Ink else StepqColors.Muted,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -127,7 +130,7 @@ fun FriendsList(
     optionsFor?.let { (person, isFriend) ->
         FriendOptionsSheet(person, isFriend, onUnfriend = { onUnfriend(person) }, onBlock = { onBlock(person) }, onDismiss = { options = null })
     }
-    PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()

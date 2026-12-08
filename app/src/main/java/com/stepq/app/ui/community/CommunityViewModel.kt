@@ -232,7 +232,7 @@ class CommunityViewModel(private val repo: CommunityRepository) : ViewModel() {
                         s.copy(
                             feeds = s.feeds.mapValues { (_, f) -> f.copy(posts = f.posts.filterNot { it.authorId == post.authorId }) },
                             thread = s.thread?.copy(posts = s.thread.posts.filterNot { it.authorId == post.authorId }),
-                            toast = "Blocked @${post.authorUsername}. Unblock in Profile → Privacy and data.",
+                            toast = "Blocked @${post.authorUsername}. Unblock in Profile › Privacy and data.",
                         )
                     }
                 }

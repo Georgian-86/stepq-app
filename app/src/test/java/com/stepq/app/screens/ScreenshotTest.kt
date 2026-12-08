@@ -69,6 +69,7 @@ class ScreenshotTest {
     @Test fun a01Splash() = snap("A01-splash") { SplashScreen({}, {}) }
     @Test fun a02LogIn() = snap("A02-log-in") { LoginScreen(null, {}, {}, {}) }
     @Test fun a03ForgotPassword() = snap("A03-forgot-password") { ForgotPasswordScreen(null) {} }
+    @Test fun a02bReconsent() = snap("A02b-updated-terms") { com.stepq.app.ui.onboarding.ReconsentScreen(false, null, {}, {}) }
     private val riya = OnboardingViewModel().apply {
         fullName = "Riya Sharma"
         gender = Gender.Female
@@ -109,8 +110,8 @@ class ScreenshotTest {
     @Test fun a15CommunityRules() = snap("A15-community-rules") { com.stepq.app.ui.community.CommunityRulesPage(false) {} }
     @Test fun a26Permissions() = snap("A26-permissions") { com.stepq.app.ui.inapp.PermissionsScreen {} }
     @Test fun a08Avatar() = snap("A08-avatar") { AvatarScreen(riya, {}, {}) }
-    private fun snapAvatarTab(name: String, tab: String, avatar: AvatarConfig) {
-        val vm = OnboardingViewModel().apply { gender = Gender.Female; this.avatar = avatar }
+    private fun snapAvatarTab(name: String, tab: String, avatar: AvatarConfig, g: Gender = Gender.Female) {
+        val vm = OnboardingViewModel().apply { gender = g; this.avatar = avatar }
         compose.setContent {
             StepqTheme {
                 androidx.compose.runtime.CompositionLocalProvider(com.stepq.app.ui.components.LocalMotionEnabled provides false) {
@@ -123,7 +124,7 @@ class ScreenshotTest {
     }
     @Test fun a08AvatarHair() = snapAvatarTab("A08b-avatar-hair", "Hair", com.stepq.app.data.defaultAvatar("female").copy(style = 3, hair = 5, outfit = 5))
     @Test fun a08AvatarOutfit() = snapAvatarTab("A08c-avatar-outfit", "Outfit", com.stepq.app.data.defaultAvatar("female").copy(top = 3, outfit = 6, headwear = 2, extra = 3))
-    @Test fun a08AvatarFace() = snapAvatarTab("A08d-avatar-face", "Face", com.stepq.app.data.defaultAvatar("male").copy(skin = 3, eyewear = 1, facialHair = 2, headwear = 1, headband = 3, top = 1))
+    @Test fun a08AvatarFace() = snapAvatarTab("A08d-avatar-face", "Face", com.stepq.app.data.defaultAvatar("male").copy(skin = 3, eyewear = 1, facialHair = 2, headwear = 1, headband = 3, top = 1), Gender.Male)
     @Test fun a08AvatarGallery() = snap("A08e-avatar-gallery") {
         val f = com.stepq.app.data.defaultAvatar("female")
         val m = com.stepq.app.data.defaultAvatar("male")
@@ -222,6 +223,79 @@ class ScreenshotTest {
                 onBack = {}, onShare = {}, showHeader = false,
             )
         }
+    }
+
+    @Test fun a12eStreakChat() = snap("A12e-streak-chat") {
+        val today = java.time.LocalDate.now()
+        fun share(from: String, to: String, back: Long, steps: Int) = com.stepq.app.data.StepShare(from, to, today.minusDays(back).toString(), steps)
+        val shares = (1L..8L).flatMap { b ->
+            listOfNotNull(
+                share("me", "a", b, 6000 + (b * 731 % 4000).toInt()),
+                if (b % 3 != 0L) share("a", "me", b, 7000 + (b * 913 % 5000).toInt()) else null,
+            )
+        }
+        com.stepq.app.ui.home.StreakChatScreen(
+            com.stepq.app.ui.home.StreakRow(streakFriends[0], 12, sharedToday = false),
+            mySteps = 6240, sharing = false, onShare = {}, onBack = {},
+            load = { Result.success(shares) },
+        )
+    }
+    private fun snapSelfie(name: String, sticker: com.stepq.app.ui.selfie.SelfieSticker) = snap(name) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8DA39A), androidx.compose.ui.graphics.Color(0xFF4A5B53))),
+            ),
+        ) {
+            com.stepq.app.ui.selfie.SelfieStickerLayer(sticker, com.stepq.app.ui.selfie.SampleStats)
+        }
+    }
+    @Test fun s6SelfieStreak() = snap("S6-selfie-streak-chat") {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8DA39A), androidx.compose.ui.graphics.Color(0xFF4A5B53))),
+            ),
+        ) {
+            com.stepq.app.ui.selfie.SelfieStickerLayer(
+                com.stepq.app.ui.selfie.SelfieSticker.Ring, com.stepq.app.ui.selfie.SampleStats,
+                friend = com.stepq.app.ui.selfie.SelfieFriend("a", "Arjun Mehta", 12) {},
+            )
+        }
+    }
+    @Test fun s1SelfieClassic() = snapSelfie("S1-selfie-classic", com.stepq.app.ui.selfie.SelfieSticker.Classic)
+    @Test fun s2SelfieRing() = snapSelfie("S2-selfie-ring", com.stepq.app.ui.selfie.SelfieSticker.Ring)
+    @Test fun s3SelfiePass() = snapSelfie("S3-selfie-pass", com.stepq.app.ui.selfie.SelfieSticker.Pass)
+    @Test fun s4SelfiePiko() = snapSelfie("S4-selfie-piko", com.stepq.app.ui.selfie.SelfieSticker.Piko)
+    @Test fun s5SelfiePoster() = snapSelfie("S5-selfie-poster", com.stepq.app.ui.selfie.SelfieSticker.Poster)
+    @Test fun a12dStreaksLoading() = snap("A12d-streaks-loading") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(com.stepq.app.ui.theme.StepqColors.White)) {
+            com.stepq.app.ui.friends.FriendsHeader(com.stepq.app.ui.friends.FriendsSection.Streaks, {}, {})
+            com.stepq.app.ui.home.StreaksScreen(home(0, PikoMood.Nudge).copy(loading = true, shareTo = emptyList(), streaks = emptyMap()), onBack = {}, onShare = {}, showHeader = false)
+        }
+    }
+    @Test fun a12eStreakChatLoading() = snap("A12e-streak-chat-loading") {
+        com.stepq.app.ui.home.StreakChatScreen(
+            com.stepq.app.ui.home.StreakRow(streakFriends[0], 12, sharedToday = false),
+            mySteps = 6240, sharing = false, onShare = {}, onBack = {},
+            load = { kotlinx.coroutines.awaitCancellation() },
+        )
+    }
+    @Test fun a13FriendsLoading() = snap("A13-friends-loading") {
+        friends(com.stepq.app.ui.friends.FriendsUiState(loading = true, data = null))
+    }
+    @Test fun a15CommunityLoading() = snap("A15-community-loading") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(com.stepq.app.ui.theme.StepqColors.White)) {
+            com.stepq.app.ui.friends.FriendsHeader(com.stepq.app.ui.friends.FriendsSection.Community, {}, {})
+            com.stepq.app.ui.community.CommunityFeed(
+                communityState.copy(feeds = mapOf(com.stepq.app.data.FeedScope.Everyone to com.stepq.app.ui.community.FeedState())),
+                noActions, {}, {}, {}, {},
+            )
+        }
+    }
+    @Test fun a22Loading() = snap("A22-challenges-loading") {
+        com.stepq.app.ui.challenges.ChallengesScreen(com.stepq.app.ui.challenges.ChallengesUiState(loading = true), false, {}, {}, {})
+    }
+    @Test fun a26ProfileLoading() = snap("A26-profile-loading") {
+        com.stepq.app.ui.profile.ProfileScreen(com.stepq.app.ui.profile.ProfileUiState(loading = true), "Health Connect") {}
     }
 
     @Test fun a12Home() = snap("A12-home") { HomeScreen(home(6240, PikoMood.Nudge), {}, {}, {}) }

@@ -56,7 +56,7 @@ fun AvatarScreen(state: OnboardingViewModel, onBack: () -> Unit, onContinue: () 
             })
         },
     ) {
-        AvatarPicker(state.avatar, 168.dp) { state.avatar = it }
+        AvatarPicker(state.avatar, 168.dp, state.gender?.value) { state.avatar = it }
     }
 }
 
@@ -65,8 +65,17 @@ fun AvatarScreen(state: OnboardingViewModel, onBack: () -> Unit, onContinue: () 
  * small avatars and colours as swatches. Also used by Edit profile.
  */
 @Composable
-fun AvatarPicker(avatar: AvatarConfig, size: androidx.compose.ui.unit.Dp, onChange: (AvatarConfig) -> Unit) {
-    var part by rememberSaveable { mutableStateOf(AvatarPart.Body) }
+fun AvatarPicker(avatar: AvatarConfig, size: androidx.compose.ui.unit.Dp, gender: String?, onChange: (AvatarConfig) -> Unit) {
+    val tabs = AvatarPart.tabsFor(gender)
+    var picked by rememberSaveable { mutableStateOf(tabs.first()) }
+    val part = if (picked in tabs) picked else tabs.first()
+    // Male and female answers always draw their own figure, whatever was saved before.
+    val fixedBody = com.stepq.app.data.defaultBody(gender)
+    androidx.compose.runtime.LaunchedEffect(gender, avatar.body) {
+        if (fixedBody >= 0 && avatar.body != fixedBody) {
+            onChange(avatar.copy(body = fixedBody, facialHair = if (fixedBody == 1) 0 else avatar.facialHair))
+        }
+    }
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             StepqAvatar(avatar, size)
@@ -77,9 +86,9 @@ fun AvatarPicker(avatar: AvatarConfig, size: androidx.compose.ui.unit.Dp, onChan
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AvatarPart.entries.forEach { p -> StepqChip(p.label, selected = part == p, onClick = { part = p }) }
+            tabs.forEach { p -> StepqChip(p.label, selected = part == p, onClick = { picked = p }) }
         }
-        part.choices.forEach { row ->
+        part.choicesFor(gender).forEach { row ->
             Spacer(Modifier.height(18.dp))
             Text(row.label, style = StepqType.SmallStrong, color = StepqColors.Muted, modifier = Modifier.padding(bottom = 8.dp))
             when (row) {

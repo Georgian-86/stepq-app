@@ -4,6 +4,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +75,21 @@ fun MainShell(
             com.stepq.app.push.PushRoute.pending.value = null
         }
     }
+    // Back from Recents after a long time: the sign-in token has expired. Show the tab's skeleton
+    // until it's refreshed, so the screens don't load as "signed out" and show errors.
+    val client = com.stepq.app.data.Supabase.client
+    var sessionReady by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(client == null || com.stepq.app.data.SessionGate.isFresh(client)) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.LaunchedEffect(client) {
+        if (client == null) return@LaunchedEffect
+        lifecycle.currentStateFlow.collect { st ->
+            if (st.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !com.stepq.app.data.SessionGate.isFresh(client)) {
+                sessionReady = false
+                com.stepq.app.data.SessionGate.freshToken(client)
+            }
+            sessionReady = true
+        }
+    }
     Scaffold(
         containerColor = StepqColors.White,
         bottomBar = {
@@ -106,6 +123,10 @@ fun MainShell(
                 transitionSpec = { com.stepq.app.ui.components.tabTransition(targetState.ordinal > initialState.ordinal, motion) },
                 label = "tabs",
             ) { current ->
+            if (!sessionReady) {
+                TabSkeleton(current)
+                return@AnimatedContent
+            }
             when (current) {
                 Tab.Home -> if (home != null) {
                     com.stepq.app.ui.home.HomeRoute(
@@ -191,6 +212,25 @@ private fun AskForNotificationsOnce() {
         if (!granted && !prefs.getBoolean("asked_notifications", false)) {
             prefs.edit().putBoolean("asked_notifications", true).apply()
             launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}
+
+/** A tab's loading skeleton, shown while the sign-in is refreshed. */
+@Composable
+private fun TabSkeleton(tab: Tab) {
+    Column(Modifier.fillMaxSize().background(StepqColors.White).statusBarsPadding().padding(horizontal = 20.dp)) {
+        if (tab == Tab.Home) {
+            com.stepq.app.ui.components.HomeSkeletonLayout(Modifier.padding(top = 12.dp))
+            return@Column
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(tab.label, style = StepqType.Title, color = StepqColors.Ink)
+        Spacer(Modifier.height(16.dp))
+        when (tab) {
+            Tab.Challenges -> com.stepq.app.ui.components.PodiumSkeleton()
+            Tab.Profile -> com.stepq.app.ui.components.ProfileSkeleton()
+            else -> com.stepq.app.ui.components.SkeletonList(rows = 6, withCard = false)
         }
     }
 }

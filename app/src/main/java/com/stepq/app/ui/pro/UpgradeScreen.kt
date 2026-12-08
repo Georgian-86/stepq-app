@@ -331,7 +331,7 @@ fun ProPlanPicker(checkout: ProCheckout, onNight: Boolean) {
             Text(it, style = StepqType.Small, color = if (onNight) ProColors.Gold1 else StepqColors.TomatoText, textAlign = TextAlign.Center)
         }
         Text(
-            "Renews automatically. Stop it any time in Profile → StepQ Pro. Paid securely with Razorpay.",
+            "Renews automatically. Stop it any time in Profile › StepQ Pro. Paid securely with Razorpay.",
             style = StepqType.Small,
             color = muted,
             textAlign = TextAlign.Center,

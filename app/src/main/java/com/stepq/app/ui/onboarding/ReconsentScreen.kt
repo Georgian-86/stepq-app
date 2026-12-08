@@ -46,7 +46,7 @@ fun ReconsentScreen(
             text = legalText("I have read and agree to StepQ's ", "."),
         )
         Text(
-            "Don't agree? Log out, or delete your account from Profile → Account after agreeing. You can withdraw consent any time in Profile → Privacy and data.",
+            "Don't agree? Log out, or delete your account from Profile › Account after agreeing. You can withdraw consent any time in Profile › Privacy and data.",
             style = StepqType.Small,
             color = StepqColors.Muted,
             modifier = Modifier.padding(top = 16.dp),

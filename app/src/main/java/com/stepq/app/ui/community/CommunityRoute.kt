@@ -107,6 +107,7 @@ class CommunitySection internal constructor(
                     onTyping = vm::clearComposeError,
                     onBack = ::back,
                     focusReply = page.startsWith("reply:"),
+                    onRefresh = { vm.openThread(id) },
                 )
             }
         }

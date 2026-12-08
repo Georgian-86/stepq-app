@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -73,15 +74,33 @@ fun StreaksScreen(
     restoring: String? = null,
     onRestore: (friendId: String, name: String) -> Unit = { _, _ -> },
     onPinBff: (String?) -> Unit = {},
+    /** Loads the streak chat with one friend; none without it. */
+    loadChat: (suspend (friendId: String) -> Result<List<com.stepq.app.data.StepShare>>)? = null,
+    onRefresh: () -> Unit = {},
 ) {
-    if (showHeader) BackHandler(onBack = onBack)
     val groups = streakGroups(state.shareTo, state.streaks, state.sharedTodayWith)
+    // The friend whose streak chat is open, Snapchat style; null for the list.
+    var chatWith by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val chatRow = chatWith?.let { id -> (groups.endingTonight + groups.going + groups.notStarted).firstOrNull { it.person.id == id } }
+    if (chatRow != null && loadChat != null) {
+        StreakChatScreen(
+            chatRow,
+            mySteps = state.steps,
+            sharing = state.sharing,
+            onShare = { onShare(setOf(chatRow.person.id)) },
+            onBack = { chatWith = null },
+            load = { loadChat(chatRow.person.id) },
+        )
+        return
+    }
+    if (showHeader) BackHandler(onBack = onBack)
+    val openChat: (StreakRow) -> Unit = { if (loadChat != null) chatWith = it.person.id }
     // null: no sheet; otherwise who's picked when it opens.
     var sheetFor by remember { mutableStateOf<Set<String>?>(null) }
     var pickBff by remember { mutableStateOf(false) }
     val canPin = plan?.has(com.stepq.app.data.MyPlan.F.PIN_BFF) == true
     val top = topStreakFriend(groups, plan?.bffId, canPin)
-    Box(Modifier.fillMaxSize().background(StepqColors.White)) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, busy = state.loading, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -95,7 +114,11 @@ fun StreaksScreen(
                 Text("Streaks", style = StepqType.Title, color = StepqColors.Ink)
             }
             Spacer(Modifier.height(12.dp))
-            Hero(groups, noFriends = state.shareTo.isEmpty() && !state.loading, onAddFriend = onAddFriend, onKeepAll = { sheetFor = groups.endingTonight.map { it.person.id }.toSet() })
+            SelfieChip(state.steps)
+            Spacer(Modifier.height(12.dp))
+            if (state.loading && state.shareTo.isEmpty()) {
+                com.stepq.app.ui.components.SkeletonBlock(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(StepqDimens.RadiusM))
+            } else Hero(groups, noFriends = state.shareTo.isEmpty() && !state.loading, onAddFriend = onAddFriend, onKeepAll = { sheetFor = groups.endingTonight.map { it.person.id }.toSet() })
             if (plan != null && state.shareTo.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 BffCard(
@@ -139,17 +162,21 @@ fun StreaksScreen(
                     )
                 }
             }
+            if (state.loading && state.shareTo.isEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                com.stepq.app.ui.components.SkeletonList(rows = 4, withCard = false)
+            }
             if (groups.endingTonight.isNotEmpty()) {
                 Section("Ends tonight ⏳", "Share with them today or the streak goes back to 0.")
-                groups.endingTonight.forEach { Line(it, state.sharing) { onShare(setOf(it.person.id)) } }
+                groups.endingTonight.forEach { Line(it, state.sharing, openChat) { onShare(setOf(it.person.id)) } }
             }
             if (groups.going.isNotEmpty()) {
                 Section("Kept today", "Shared today. Come back tomorrow to keep them going.")
-                groups.going.forEach { Line(it, state.sharing) { onShare(setOf(it.person.id)) } }
+                groups.going.forEach { Line(it, state.sharing, openChat) { onShare(setOf(it.person.id)) } }
             }
             if (groups.notStarted.isNotEmpty()) {
                 Section("Start a streak", "Share your steps with them today to start one.")
-                groups.notStarted.forEach { Line(it, state.sharing) { onShare(setOf(it.person.id)) } }
+                groups.notStarted.forEach { Line(it, state.sharing, openChat) { onShare(setOf(it.person.id)) } }
             }
             Spacer(Modifier.height(16.dp))
             HowItWorks()
@@ -239,6 +266,25 @@ private fun Hero(groups: StreakGroups, noFriends: Boolean = false, onAddFriend: 
     }
 }
 
+/** Opens the step selfie camera, with today's steps on the sticker. */
+@Composable
+private fun SelfieChip(steps: Int) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(StepqColors.Ink)
+            .clickable(onClickLabel = "Step selfie", role = androidx.compose.ui.semantics.Role.Button) {
+                com.stepq.app.ui.selfie.StepSelfie.show(steps = steps)
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(if (steps > 0) "Step selfie · ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps" else "Step selfie", style = StepqType.SmallStrong, color = StepqColors.White)
+    }
+}
+
 @Composable
 private fun Section(title: String, hint: String) {
     Spacer(Modifier.height(20.dp))
@@ -246,14 +292,18 @@ private fun Section(title: String, hint: String) {
     Text(hint, style = StepqType.Small, color = StepqColors.Muted, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
 }
 
-/** One friend: avatar, name, their streak (runner 12, 💯 at 100, ⏳ if it ends tonight) and Share. */
+/**
+ * One friend: avatar, name, their streak (runner 12, 💯 at 100, ⏳ if it ends tonight) and Share.
+ * Tapping the row opens our streak chat.
+ */
 @Composable
-private fun Line(row: StreakRow, busy: Boolean, onShare: () -> Unit) {
+private fun Line(row: StreakRow, busy: Boolean, onOpen: (StreakRow) -> Unit, onShare: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
             .clip(RoundedCornerShape(StepqDimens.RadiusS))
+            .clickable(onClickLabel = "Open your streak chat", role = androidx.compose.ui.semantics.Role.Button) { onOpen(row) }
             .background(if (row.endsTonight) StepqColors.MangoSoft else StepqColors.Page)
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) {
@@ -271,7 +321,8 @@ private fun Line(row: StreakRow, busy: Boolean, onShare: () -> Unit) {
             Text(row.person.displayName, style = StepqType.BodyStrong, color = StepqColors.Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(
                 when {
-                    row.sharedToday -> "Shared today ✓"
+                    row.sharedToday -> "Shared today ✓ · tap to open chat"
+                    row.endsTonight && endsSoon(java.time.LocalTime.now()) -> "⏳ Ends in ${timeLeftToday(java.time.LocalDateTime.now())}"
                     row.endsTonight -> "Ends tonight"
                     else -> "@${row.person.username}"
                 },
@@ -295,7 +346,9 @@ private fun HowItWorks() {
         Text("How streaks work", style = StepqType.BodyStrong, color = StepqColors.Ink)
         com.stepq.app.ui.components.StreakText(" Share your steps with a friend every day to grow your streak with them.", StepqType.Small, StepqColors.Muted)
         Text("⏳  Haven't shared with them yet today? The streak ends at midnight.", style = StepqType.Small, color = StepqColors.Muted)
-        Text("💯  Reach 100 days in a row together.", style = StepqType.Small, color = StepqColors.Muted)
+        Text("🎉  Milestones at 3, 7, 30, 100 and 365 days, with a badge for each: 🌱 ⚡ 🏅 💯 🏔️", style = StepqType.Small, color = StepqColors.Muted)
+        Text("💬  Tap a friend to open your streak chat: every day's steps you both shared.", style = StepqType.Small, color = StepqColors.Muted)
+        Text("📸  Snap your steps from a chat: a selfie with your step count that also keeps the streak.", style = StepqType.Small, color = StepqColors.Muted)
         Text("Each friend's streak is separate, so you can keep many going at once.", style = StepqType.Small, color = StepqColors.Muted)
     }
 }
@@ -324,6 +377,8 @@ fun StreaksSection(repo: com.stepq.app.data.HomeRepository, onAddFriend: () -> U
         restoring = restoring,
         onRestore = vm::restore,
         onPinBff = vm::pinBff,
+        loadChat = { id -> repo.streakChat(id) },
+        onRefresh = vm::refresh,
     )
 }
 

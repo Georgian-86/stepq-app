@@ -14,6 +14,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.stepq.app.ui.theme.StepqColors
 
 /**
@@ -61,5 +66,28 @@ fun Modifier.pullEnd(by: Dp): Modifier {
         layout((placeable.width - shift).coerceAtLeast(0), placeable.height) {
             placeable.place(if (rtl) -shift else 0, 0)
         }
+    }
+}
+
+/**
+ * The top of a full-screen page: the back arrow with the page's title right beside it, on the
+ * same line. Without [onBack] the title sits alone on that line, at the same height.
+ */
+@Composable
+fun PageHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, chevron: Boolean = true) {
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            BackArrow(onBack, chevron = chevron)
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(4.dp))
+        }
+        androidx.compose.material3.Text(
+            title,
+            style = com.stepq.app.ui.theme.StepqType.Title,
+            color = StepqColors.Ink,
+            modifier = androidx.compose.ui.Modifier.weight(1f).semantics { heading() },
+        )
     }
 }

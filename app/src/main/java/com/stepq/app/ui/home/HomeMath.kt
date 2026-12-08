@@ -22,14 +22,37 @@ fun greeting(now: LocalTime): String = when (now.hour) {
 fun stepqScore(steps: Int, goal: Int): Int =
     if (goal <= 0) 0 else (steps * 100.0 / goal).roundToInt().coerceIn(0, 100)
 
-/** Monday-to-Sunday steps for the week containing [today]; days after today are null. */
-fun weekBars(days: List<DailySteps>, today: LocalDate): List<Int?> {
-    val byDay = days.associate { LocalDate.parse(it.day) to it.steps }
-    val monday = today.with(DayOfWeek.MONDAY)
+/**
+ * Monday-to-Sunday steps for the week containing [today], or [weeksBack] weeks before it.
+ * Days after today are null.
+ */
+fun weekBars(days: List<DailySteps>, today: LocalDate, weeksBack: Int = 0): List<Int?> =
+    weekBars(days.associate { LocalDate.parse(it.day) to it.steps }, today, weeksBack)
+
+fun weekBars(byDay: Map<LocalDate, Int>, today: LocalDate, weeksBack: Int = 0): List<Int?> {
+    val monday = today.with(DayOfWeek.MONDAY).minusWeeks(weeksBack.toLong())
     return (0..6).map { i ->
         val d = monday.plusDays(i.toLong())
         if (d.isAfter(today)) null else byDay[d] ?: 0
     }
+}
+
+/** "This week", "Last week", then "17 – 23 Nov" for older weeks. */
+fun weekLabel(today: LocalDate, weeksBack: Int): String {
+    if (weeksBack == 0) return "This week"
+    if (weeksBack == 1) return "Last week"
+    val monday = today.with(DayOfWeek.MONDAY).minusWeeks(weeksBack.toLong())
+    val sunday = monday.plusDays(6)
+    val month = java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.ENGLISH)
+    return if (monday.month == sunday.month) "${monday.dayOfMonth} – ${sunday.dayOfMonth} ${sunday.format(month)}"
+    else "${monday.dayOfMonth} ${monday.format(month)} – ${sunday.dayOfMonth} ${sunday.format(month)}"
+}
+
+/** How many weeks the graph can page back: to the oldest day with steps, at least 4, at most 52. */
+fun weeksOfHistory(byDay: Map<LocalDate, Int>, today: LocalDate): Int {
+    val oldest = byDay.filterValues { it > 0 }.keys.minOrNull() ?: return 4
+    val weeks = java.time.temporal.ChronoUnit.WEEKS.between(oldest.with(DayOfWeek.MONDAY), today.with(DayOfWeek.MONDAY)).toInt() + 1
+    return weeks.coerceIn(4, 52)
 }
 
 /** Average over the days of this week so far (today included). */

@@ -230,6 +230,6 @@ class FriendsRepository(
 
         /** Matches app.check_water_reminder(): the free plan's day is India time. */
         val IST: TimeZone = Dates.IST
-        const val FREE_REMINDERS_PER_DAY = 3
+        const val FREE_REMINDERS_PER_DAY = 5
     }
 }

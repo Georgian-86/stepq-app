@@ -71,26 +71,31 @@ fun OnboardingFrame(
     Column(
         Modifier.fillMaxSize().background(StepqColors.White).safeDrawingPadding().imePadding().padding(horizontal = 24.dp),
     ) {
-        Box(Modifier.height(56.dp), contentAlignment = Alignment.CenterStart) {
-            if (onBack != null) {
-                BackArrow(onBack, chevron = true)
+        // The title sits on the back arrow's line, except on centred pages (a big picture above it).
+        if (centered) {
+            Box(Modifier.height(56.dp), contentAlignment = Alignment.CenterStart) {
+                if (onBack != null) BackArrow(onBack, chevron = true)
             }
+        } else {
+            PageHeader(title, onBack)
         }
-        if (step != null) StepProgress(step)
+        if (step != null) StepProgress(step, Modifier.padding(top = 8.dp))
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
         ) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (centered || step != null) 20.dp else 4.dp))
             header?.invoke()
-            Text(
-                title,
-                style = StepqType.Title,
-                color = StepqColors.Ink,
-                textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else null,
-            )
+            if (centered) {
+                Text(
+                    title,
+                    style = StepqType.Title,
+                    color = StepqColors.Ink,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
             if (subtitle != null) {
-                Spacer(Modifier.height(6.dp))
+                if (centered) Spacer(Modifier.height(6.dp))
                 Text(
                     subtitle,
                     style = StepqType.Body,

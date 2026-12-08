@@ -164,7 +164,7 @@ private fun ProMember(plan: MyPlan, profile: Profile?, wallet: com.stepq.app.dat
             scope.launch { Pro.removePhoto().onSuccess { onMessage("Back to your avatar.") } }
         }
     }
-    Line("BFF", if (plan.bffId != null) "Pinned · change in Friends" else "Pin one in Friends → Streaks") {}
+    Line("BFF", if (plan.bffId != null) "Pinned · change in Friends" else "Pin one in Friends › Streaks") {}
     Line(
         "Host QRuns",
         when {

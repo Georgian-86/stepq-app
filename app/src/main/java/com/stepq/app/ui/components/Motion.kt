@@ -17,6 +17,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -116,12 +119,128 @@ fun SkeletonRow(modifier: Modifier = Modifier) {
 }
 
 /**
- * Loading state for list screens (Friends, Groups, Challenges, QRuns, search): walking Piko, the
- * app's loader. Bigger lists get a bigger Piko.
+ * Loading state for list screens (Friends, Groups, QRuns, Community, chats): shimmering rows in the
+ * shape of the content, with an optional summary card on top, so the layout doesn't jump on load.
  */
 @Composable
 fun SkeletonList(rows: Int = 6, withCard: Boolean = true, modifier: Modifier = Modifier) {
-    PikoLoader(modifier.padding(vertical = 12.dp), pikoSize = if (rows >= 4 || withCard) 110.dp else 80.dp)
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }) {
+        if (withCard) {
+            SkeletonBlock(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(StepqDimens.RadiusM))
+            Spacer(Modifier.height(12.dp))
+        }
+        repeat(rows) { SkeletonRow() }
+    }
+}
+
+/** Home while today's steps load: header, the ring, the share card, three stat tiles and the week chart. */
+@Composable
+fun HomeSkeletonLayout(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Counting your steps" }) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SkeletonBlock(Modifier.fillMaxWidth(0.35f).height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(22.dp))
+            }
+            SkeletonBlock(Modifier.size(36.dp), CircleShape)
+            Spacer(Modifier.width(8.dp))
+            SkeletonBlock(Modifier.width(56.dp).height(36.dp), CircleShape)
+        }
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            SkeletonBlock(Modifier.size(200.dp), CircleShape)
+            Box(Modifier.size(164.dp).clip(CircleShape).background(StepqColors.White))
+        }
+        Spacer(Modifier.height(20.dp))
+        SkeletonBlock(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(StepqDimens.RadiusM))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { SkeletonBlock(Modifier.weight(1f).height(76.dp), RoundedCornerShape(StepqDimens.RadiusM)) }
+        }
+        Spacer(Modifier.height(20.dp))
+        SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+            listOf(0.6f, 0.8f, 0.45f, 0.9f, 0.7f, 0.5f, 0.75f).forEach { h ->
+                SkeletonBlock(Modifier.weight(1f).fillMaxHeight(h), RoundedCornerShape(6.dp))
+            }
+        }
+    }
+}
+
+/** Challenges while the leaderboard loads: the podium's three places, then ranked rows. */
+@Composable
+fun PodiumSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading the leaderboard" }) {
+        Row(
+            Modifier.fillMaxWidth().height(170.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.Bottom,
+        ) {
+            listOf(0.62f, 0.9f, 0.48f).forEach { h ->
+                Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    SkeletonBlock(Modifier.size(48.dp), CircleShape)
+                    Spacer(Modifier.height(6.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(10.dp))
+                    Spacer(Modifier.height(6.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth().height(90.dp * h), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        SkeletonBlock(Modifier.fillMaxWidth().height(64.dp), RoundedCornerShape(StepqDimens.RadiusM))
+        Spacer(Modifier.height(8.dp))
+        repeat(5) { SkeletonRow() }
+    }
+}
+
+/** Profile while it loads: avatar and name, the three stat cards, then the settings rows. */
+@Composable
+fun ProfileSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading your profile" }) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            SkeletonBlock(Modifier.size(84.dp), CircleShape)
+            Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(20.dp))
+                Spacer(Modifier.height(8.dp))
+                SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(12.dp))
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { SkeletonBlock(Modifier.weight(1f).height(76.dp), RoundedCornerShape(StepqDimens.RadiusM)) }
+        }
+        Spacer(Modifier.height(20.dp))
+        SkeletonBlock(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(StepqDimens.RadiusM))
+        Spacer(Modifier.height(12.dp))
+        repeat(6) {
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                SkeletonBlock(Modifier.size(24.dp), RoundedCornerShape(6.dp))
+                SkeletonBlock(Modifier.padding(start = 14.dp).fillMaxWidth(0.5f).height(14.dp))
+            }
+        }
+    }
+}
+
+/**
+ * A thin bar under a tab's title while it refreshes data it already shows, so coming back to a
+ * tab (or to the app from Recents) shows it's updating instead of sitting still.
+ */
+@Composable
+fun RefreshingBar(visible: Boolean, modifier: Modifier = Modifier) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        enter = androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.fadeOut(),
+        modifier = modifier,
+    ) {
+        androidx.compose.material3.LinearProgressIndicator(
+            Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).semantics { contentDescription = "Updating" },
+            color = StepqColors.Leaf,
+            trackColor = StepqColors.Mint,
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -277,4 +396,43 @@ fun SuccessReveal(onDone: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * Pull down to refresh, the same on every page. The spinner stays while [busy] (the page's own
+ * loading flag) is true, and at least long enough to be seen, then tucks itself away.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun StepqRefreshBox(
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    var spinning by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val currentBusy by androidx.compose.runtime.rememberUpdatedState(busy)
+    LaunchedEffect(spinning) {
+        if (!spinning) return@LaunchedEffect
+        kotlinx.coroutines.delay(700)
+        kotlinx.coroutines.withTimeoutOrNull(15_000) { androidx.compose.runtime.snapshotFlow { currentBusy }.first { !it } }
+        spinning = false
+    }
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = spinning,
+        onRefresh = { spinning = true; onRefresh() },
+        modifier = modifier,
+        state = state,
+        indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = state,
+                isRefreshing = spinning,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                containerColor = StepqColors.White,
+                color = StepqColors.Deep,
+            )
+        },
+        content = content,
+    )
 }

@@ -67,8 +67,8 @@ select pg_temp.expect((select count(*) from app.daily_steps) = 2, 'friends: sees
 select pg_temp.expect_error($$insert into app.daily_steps (user_id, day, steps) values ('00000000-0000-0000-0000-00000000000b', current_date - 1, 99999)$$, 'writing a friend''s steps');
 select pg_temp.expect_error($$insert into app.daily_steps (user_id, day, steps) values ('00000000-0000-0000-0000-00000000000b', current_date, 99999) on conflict (user_id, day) do update set steps = excluded.steps$$, 'upserting over a friend''s steps');
 insert into app.water_reminders (from_user, to_user)
-  select auth.uid(), '00000000-0000-0000-0000-00000000000b' from generate_series(1, 3);
-select pg_temp.expect_error($$insert into app.water_reminders (from_user, to_user) values (auth.uid(), '00000000-0000-0000-0000-00000000000b')$$, '4th water reminder on free plan');
+  select auth.uid(), '00000000-0000-0000-0000-00000000000b' from generate_series(1, 5);
+select pg_temp.expect_error($$insert into app.water_reminders (from_user, to_user) values (auth.uid(), '00000000-0000-0000-0000-00000000000b')$$, '6th water reminder on free plan');
 insert into app.groups (name, created_by) values ('Morning walkers', auth.uid());
 insert into app.group_members (group_id, user_id) select id, auth.uid() from app.groups;
 insert into app.group_members (group_id, user_id) select id, '00000000-0000-0000-0000-00000000000b' from app.groups;
@@ -161,7 +161,7 @@ reset role;
 
 -- Water reminders reach the friend they were sent to, with the sender's name.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select pg_temp.expect((select count(*) from app.water_inbox(now() - interval '1 hour')) = 3, 'inbox: reminders sent to me');
+select pg_temp.expect((select count(*) from app.water_inbox(now() - interval '1 hour')) = 5, 'inbox: reminders sent to me');
 select pg_temp.expect((select bool_and(from_name = 'Riya') from app.water_inbox(now() - interval '1 hour')), 'inbox: sender name');
 select pg_temp.expect((select count(*) from app.water_inbox(now() + interval '1 minute')) = 0, 'inbox: nothing newer than since');
 reset role;
@@ -199,7 +199,7 @@ insert into auth.users values ('00000000-0000-0000-0000-0000000000ad', 'admin@te
 insert into stepq.admins values ('00000000-0000-0000-0000-0000000000ad', 'admin@test');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.expect((select count(*) from app.profiles) = 3, 'admin: reads all profiles');
-select pg_temp.expect((select count(*) from app.water_reminders) = 3, 'admin: reads all reminders');
+select pg_temp.expect((select count(*) from app.water_reminders) = 5, 'admin: reads all reminders');
 with u as (update app.profiles set display_name = 'x' returning 1)
 select pg_temp.expect((select count(*) from u) = 0, 'admin: cannot edit profiles');
 reset role;

@@ -79,7 +79,7 @@ fun GroupsList(
     onOpen: (String) -> Unit,
     onInviteApp: () -> Unit,
 ) {
-    PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()

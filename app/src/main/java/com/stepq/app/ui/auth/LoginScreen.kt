@@ -1,7 +1,6 @@
 package com.stepq.app.ui.auth
 
 import com.stepq.app.ui.components.pullEnd
-import com.stepq.app.ui.components.BackArrow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,25 +88,23 @@ fun LoginScreen(
             .imePadding()
             .padding(horizontal = 24.dp),
     ) {
-        BackArrow(onBack, Modifier.padding(top = 8.dp), chevron = true)
+        com.stepq.app.ui.components.PageHeader("Welcome back", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(12.dp))
-            Text("Welcome back", style = StepqType.Title, color = StepqColors.Ink)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             Text("Log in with your email, or use Google or Apple.", style = StepqType.Body, color = StepqColors.Muted)
             Spacer(Modifier.height(24.dp))
             UnderlineField(
                 "Email", email, { email = it },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             UnderlineField(
                 "Password", password, { password = it },
                 password = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             )
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                StepqTextLink("Forgot password?", onForgotPassword, Modifier.pullEnd(12.dp))
+                StepqTextLink("Forgot password?", onForgotPassword, Modifier.pullEnd(12.dp), small = true)
             }
             error?.let {
                 Text(it, style = StepqType.Small, color = StepqColors.TomatoText, modifier = Modifier.padding(vertical = 4.dp))
