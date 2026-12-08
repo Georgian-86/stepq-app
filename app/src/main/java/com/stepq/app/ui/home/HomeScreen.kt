@@ -182,9 +182,7 @@ fun HomeScreen(
 /** While today's steps load: walking Piko in the middle of the page. */
 @Composable
 private fun HomeSkeleton() {
-    Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
-        com.stepq.app.ui.components.PikoLoader(label = "Counting your steps…", pikoSize = 130.dp)
-    }
+    com.stepq.app.ui.components.HomeSkeletonLayout(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp).padding(top = 12.dp))
 }
 
 @Composable
@@ -381,19 +379,21 @@ private fun ScoreBadge(score: Int) {
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Tilted 45° clockwise, toe down, with a small rock every few seconds.
+        // Tilted 30° clockwise, toe down, with a small rock every few seconds. Rotated, the
+        // toe of the sole sits on the bottom edge of the icon, which lines up with the digits'
+        // baseline, so the shoe stands on the same line as the number.
         val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "shoe")
         val angle by sway.animateFloat(
-            initialValue = 45f,
-            targetValue = 45f,
+            initialValue = 30f,
+            targetValue = 30f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
                 androidx.compose.animation.core.keyframes {
                     durationMillis = 4000
-                    45f at 0
-                    45f at 3000
-                    35f at 3250
-                    53f at 3550
-                    45f at 3800
+                    30f at 0
+                    30f at 3000
+                    26f at 3200
+                    33f at 3450
+                    30f at 3700
                 },
             ),
             label = "shoeAngle",
@@ -402,10 +402,10 @@ private fun ScoreBadge(score: Int) {
             painterResource(R.drawable.ic_shoe),
             contentDescription = null,
             tint = StepqColors.Deep,
-            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = angle },
+            modifier = Modifier.size(18.dp).alignBy { it.measuredHeight }.graphicsLayer { rotationZ = angle; translationY = 1.dp.toPx() },
         )
         Spacer(Modifier.width(5.dp))
-        Text(score.toString(), style = StepqType.SmallStrong, color = StepqColors.Ink)
+        Text(score.toString(), style = StepqType.SmallStrong, color = StepqColors.Ink, modifier = Modifier.alignByBaseline())
     }
 }
 

@@ -117,12 +117,54 @@ fun SkeletonRow(modifier: Modifier = Modifier) {
 }
 
 /**
- * Loading state for list screens (Friends, Groups, Challenges, QRuns, search): walking Piko, the
- * app's loader. Bigger lists get a bigger Piko.
+ * Loading state for list screens (Friends, Groups, QRuns, Community, chats): shimmering rows in the
+ * shape of the content, with an optional summary card on top, so the layout doesn't jump on load.
  */
 @Composable
 fun SkeletonList(rows: Int = 6, withCard: Boolean = true, modifier: Modifier = Modifier) {
-    PikoLoader(modifier.padding(vertical = 12.dp), pikoSize = if (rows >= 4 || withCard) 110.dp else 80.dp)
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Loading" }) {
+        if (withCard) {
+            SkeletonBlock(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(StepqDimens.RadiusM))
+            Spacer(Modifier.height(12.dp))
+        }
+        repeat(rows) { SkeletonRow() }
+    }
+}
+
+/** Home while today's steps load: header, the ring, the share card, three stat tiles and the week chart. */
+@Composable
+fun HomeSkeletonLayout(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Counting your steps" }) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SkeletonBlock(Modifier.fillMaxWidth(0.35f).height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(22.dp))
+            }
+            SkeletonBlock(Modifier.size(36.dp), CircleShape)
+            Spacer(Modifier.width(8.dp))
+            SkeletonBlock(Modifier.width(56.dp).height(36.dp), CircleShape)
+        }
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            SkeletonBlock(Modifier.size(200.dp), CircleShape)
+            Box(Modifier.size(164.dp).clip(CircleShape).background(StepqColors.White))
+        }
+        Spacer(Modifier.height(20.dp))
+        SkeletonBlock(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(StepqDimens.RadiusM))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { SkeletonBlock(Modifier.weight(1f).height(76.dp), RoundedCornerShape(StepqDimens.RadiusM)) }
+        }
+        Spacer(Modifier.height(20.dp))
+        SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+            listOf(0.6f, 0.8f, 0.45f, 0.9f, 0.7f, 0.5f, 0.75f).forEach { h ->
+                SkeletonBlock(Modifier.weight(1f).fillMaxHeight(h), RoundedCornerShape(6.dp))
+            }
+        }
+    }
 }
 
 /** Challenges while the leaderboard loads: the podium's three places, then ranked rows. */

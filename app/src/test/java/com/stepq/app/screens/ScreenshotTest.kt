@@ -266,6 +266,31 @@ class ScreenshotTest {
     @Test fun s3SelfiePass() = snapSelfie("S3-selfie-pass", com.stepq.app.ui.selfie.SelfieSticker.Pass)
     @Test fun s4SelfiePiko() = snapSelfie("S4-selfie-piko", com.stepq.app.ui.selfie.SelfieSticker.Piko)
     @Test fun s5SelfiePoster() = snapSelfie("S5-selfie-poster", com.stepq.app.ui.selfie.SelfieSticker.Poster)
+    @Test fun a12dStreaksLoading() = snap("A12d-streaks-loading") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(com.stepq.app.ui.theme.StepqColors.White)) {
+            com.stepq.app.ui.friends.FriendsHeader(com.stepq.app.ui.friends.FriendsSection.Streaks, {}, {})
+            com.stepq.app.ui.home.StreaksScreen(home(0, PikoMood.Nudge).copy(loading = true, shareTo = emptyList(), streaks = emptyMap()), onBack = {}, onShare = {}, showHeader = false)
+        }
+    }
+    @Test fun a12eStreakChatLoading() = snap("A12e-streak-chat-loading") {
+        com.stepq.app.ui.home.StreakChatScreen(
+            com.stepq.app.ui.home.StreakRow(streakFriends[0], 12, sharedToday = false),
+            mySteps = 6240, sharing = false, onShare = {}, onBack = {},
+            load = { kotlinx.coroutines.awaitCancellation() },
+        )
+    }
+    @Test fun a13FriendsLoading() = snap("A13-friends-loading") {
+        friends(com.stepq.app.ui.friends.FriendsUiState(loading = true, data = null))
+    }
+    @Test fun a15CommunityLoading() = snap("A15-community-loading") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(com.stepq.app.ui.theme.StepqColors.White)) {
+            com.stepq.app.ui.friends.FriendsHeader(com.stepq.app.ui.friends.FriendsSection.Community, {}, {})
+            com.stepq.app.ui.community.CommunityFeed(
+                communityState.copy(feeds = mapOf(com.stepq.app.data.FeedScope.Everyone to com.stepq.app.ui.community.FeedState())),
+                noActions, {}, {}, {}, {},
+            )
+        }
+    }
     @Test fun a22Loading() = snap("A22-challenges-loading") {
         com.stepq.app.ui.challenges.ChallengesScreen(com.stepq.app.ui.challenges.ChallengesUiState(loading = true), false, {}, {}, {})
     }

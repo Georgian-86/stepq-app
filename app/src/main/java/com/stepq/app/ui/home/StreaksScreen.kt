@@ -115,7 +115,9 @@ fun StreaksScreen(
             Spacer(Modifier.height(12.dp))
             SelfieChip(state.steps)
             Spacer(Modifier.height(12.dp))
-            Hero(groups, noFriends = state.shareTo.isEmpty() && !state.loading, onAddFriend = onAddFriend, onKeepAll = { sheetFor = groups.endingTonight.map { it.person.id }.toSet() })
+            if (state.loading && state.shareTo.isEmpty()) {
+                com.stepq.app.ui.components.SkeletonBlock(Modifier.fillMaxWidth().height(96.dp), RoundedCornerShape(StepqDimens.RadiusM))
+            } else Hero(groups, noFriends = state.shareTo.isEmpty() && !state.loading, onAddFriend = onAddFriend, onKeepAll = { sheetFor = groups.endingTonight.map { it.person.id }.toSet() })
             if (plan != null && state.shareTo.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 BffCard(
@@ -158,6 +160,10 @@ fun StreaksScreen(
                         onClick = { com.stepq.app.ui.pro.UpgradePrompt.show() },
                     )
                 }
+            }
+            if (state.loading && state.shareTo.isEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                com.stepq.app.ui.components.SkeletonList(rows = 4, withCard = false)
             }
             if (groups.endingTonight.isNotEmpty()) {
                 Section("Ends tonight ⏳", "Share with them today or the streak goes back to 0.")
@@ -274,7 +280,7 @@ private fun SelfieChip(steps: Int) {
     ) {
         Icon(androidx.compose.material.icons.Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Step selfie · ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps", style = StepqType.SmallStrong, color = StepqColors.White)
+        Text(if (steps > 0) "Step selfie · ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps" else "Step selfie", style = StepqType.SmallStrong, color = StepqColors.White)
     }
 }
 

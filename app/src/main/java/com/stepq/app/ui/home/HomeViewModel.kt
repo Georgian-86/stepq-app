@@ -77,6 +77,13 @@ class HomeViewModel(
             val source = reader.source()
             connected = source != StepsReader.Source.None
             val first = repo.load(today.kx)
+            // Show what the server has straight away; the phone's newer steps follow.
+            first.getOrNull()?.let { fetched ->
+                if (_state.value.loading) {
+                    data = fetched
+                    _state.value = build(fetched, today, connected)
+                }
+            }
             val me = first.getOrNull()?.me
             var local: List<DailySteps> = emptyList()
             if (connected && me != null) {

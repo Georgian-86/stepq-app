@@ -77,7 +77,7 @@ fun StreakChatScreen(
         Header(row, today, onBack)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                shares == null -> com.stepq.app.ui.components.SkeletonList(rows = 5, modifier = Modifier.align(Alignment.Center))
+                shares == null -> com.stepq.app.ui.components.SkeletonList(rows = 5, modifier = Modifier.align(Alignment.TopCenter).padding(20.dp))
                 days.isNullOrEmpty() -> Column(
                     Modifier.align(Alignment.Center).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
