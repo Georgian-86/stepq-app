@@ -63,7 +63,7 @@ fun FriendsRoute(
     val community = communityRepo?.let { CommunitySection(it, section == FriendsSection.Community) }
 
     LifecycleResumeEffect(Unit) {
-        vm.refresh()
+        vm.refreshIfStale()
         onPauseOrDispose { }
     }
 

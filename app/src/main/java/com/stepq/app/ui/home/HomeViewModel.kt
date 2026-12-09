@@ -76,7 +76,8 @@ class HomeViewModel(
             val today = LocalDate.now()
             val source = reader.source()
             connected = source != StepsReader.Source.None
-            val first = repo.load(today.kx)
+            // After the first load, only the last few days are fetched again (see HomeRepository).
+            val first = repo.load(today.kx, known = data?.myDays.orEmpty())
             // Show what the server has straight away; the phone's newer steps follow.
             first.getOrNull()?.let { fetched ->
                 if (_state.value.loading) {
@@ -97,7 +98,9 @@ class HomeViewModel(
                     .getOrDefault(emptyList())
                 repo.saveDays(local).onFailure { android.util.Log.w("StepqHealth", "Couldn't save steps", it) }
             }
-            val result = if (connected && me != null) repo.load(today.kx) else first
+            val result = if (connected && me != null) {
+                repo.load(today.kx, known = first.getOrNull()?.myDays.orEmpty())
+            } else first
             result
                 .onSuccess { fetched ->
                     // Show what the phone counted even if the server copy is behind.

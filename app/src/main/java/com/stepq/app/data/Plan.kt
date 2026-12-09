@@ -117,13 +117,36 @@ object Pro {
     // ---------------------------------------------------------------- Photos
     private val photos = LruCache<String, ImageBitmap>(40)
 
+    /**
+     * Where downloaded photos are kept between launches (set by StepqApplication). Every upload
+     * gets a new path (`<id>/photo-<time>.jpg`), so a cached file never goes stale, and each
+     * photo is downloaded from Supabase Storage once per phone instead of on every launch.
+     * Android clears this folder itself when space runs low.
+     */
+    @Volatile var photoCacheDir: java.io.File? = null
+
+    private fun cachedPhotoFile(path: String): java.io.File? =
+        photoCacheDir?.let { java.io.File(it, path.replace('/', '_')) }
+
+    /** Forgets every downloaded photo, in memory and on disk. */
+    suspend fun clearPhotoCache() {
+        photos.evictAll()
+        withContext(Dispatchers.IO) { photoCacheDir?.deleteRecursively() }
+    }
+
     /** A profile photo from the private bucket (RLS: only people who can see the profile). */
     suspend fun photo(path: String): ImageBitmap? {
         photos.get(path)?.let { return it }
-        val c = client ?: return null
+        if (client == null) return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                val bytes = repo.photoBytes(path)
+                val file = cachedPhotoFile(path)
+                val bytes = file?.takeIf { it.isFile }?.readBytes() ?: repo.photoBytes(path).also { downloaded ->
+                    runCatching {
+                        file?.parentFile?.mkdirs()
+                        file?.writeBytes(downloaded)
+                    }
+                }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }.getOrNull()?.also { photos.put(path, it) }
         }
@@ -152,7 +175,7 @@ object Pro {
      */
     suspend fun deleteAllMyPhotos() {
         repo.deleteAllMyPhotos()
-        photos.evictAll()
+        clearPhotoCache()
     }
 
     private fun shrink(raw: ByteArray): ByteArray {

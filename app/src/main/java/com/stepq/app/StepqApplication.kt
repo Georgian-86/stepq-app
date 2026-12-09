@@ -42,13 +42,18 @@ class StepqApplication : Application() {
         super.onCreate()
         com.stepq.app.debug.CrashLog.install(this)
         Supabase.init(this)
+        com.stepq.app.data.Pro.photoCacheDir = java.io.File(cacheDir, "photos")
         com.stepq.app.data.PasswordRecovery.init(
             com.russhwolf.settings.SharedPreferencesSettings(getSharedPreferences("stepq_auth_flags", MODE_PRIVATE)),
         )
         com.stepq.app.data.Telemetry.watch(appScope)
         auth = AuthRepository(
             Supabase.client,
-            beforeLogOut = { PushTokens.unregister() },
+            beforeLogOut = {
+                PushTokens.unregister()
+                // Other people's photos shouldn't stay on the phone for whoever signs in next.
+                com.stepq.app.data.Pro.clearPhotoCache()
+            },
             beforeDelete = {
                 // Stop any Pro subscription first, so a deleted account is never charged again.
                 com.stepq.app.data.Payments.cancelForAccountDeletion()
