@@ -55,14 +55,14 @@ class GroupsRepository(private val client: SupabaseClient?, private val profiles
         val members = if (groups.isEmpty()) emptyList() else {
             db["group_members"].select { filter { isIn("group_id", groups.map { it.id }) } }.decodeList<MemberRow>()
         }
-        val friendIds = db["friendships"].select { filter { eq("status", "accepted") } }
+        val friendIds = db["friendships"].select(Cols.FRIENDSHIP) { filter { eq("status", "accepted") } }
             .decodeList<Friendship>()
             .map { if (it.requester == me.id) it.addressee else it.requester }
             .toSet()
         val peopleIds = (members.map { it.userId } + friendIds + me.id).distinct()
-        val people = db["profiles"].select { filter { isIn("id", peopleIds) } }.decodeList<PersonSummary>()
+        val people = db["profiles"].select(Cols.PERSON) { filter { isIn("id", peopleIds) } }.decodeList<PersonSummary>()
             .associateBy { it.id }
-        val days = db["daily_steps"].select {
+        val days = db["daily_steps"].select(Cols.DAY) {
             filter {
                 isIn("user_id", peopleIds)
                 eq("day", today.toString())

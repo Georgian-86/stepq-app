@@ -20,27 +20,36 @@ data class HomeData(
 
 class HomeRepository(private val client: SupabaseClient?, private val profiles: ProfileRepository) {
 
-    suspend fun load(today: LocalDate): Result<HomeData?> = runCatching {
+    /**
+     * [known] is my days from an earlier load in this session. When given, only the last few
+     * days are fetched again and merged in, instead of 400 days on every return to Home: the
+     * older days don't change, and this read is the biggest one Home makes.
+     */
+    suspend fun load(today: LocalDate, known: List<DailySteps> = emptyList()): Result<HomeData?> = runCatching {
         val c = client ?: throw NotConfiguredException()
         val me = profiles.mine().getOrThrow() ?: return@runCatching null
         val db = c.postgrest
 
-        val myDays = db["daily_steps"].select {
+        val reuse = known.filter { it.userId == me.id }
+        val from = if (reuse.isEmpty()) today.minusDays(400) else today.minusDays(RECENT_DAYS)
+        val fresh = db["daily_steps"].select(Cols.DAY) {
             filter {
                 eq("user_id", me.id)
-                gte("day", today.minusDays(400).toString())
+                gte("day", from.toString())
             }
             order("day", Order.DESCENDING)
         }.decodeList<DailySteps>()
+        val oldest = today.minusDays(400).toString()
+        val myDays = fresh + reuse.filter { it.day < from.toString() && it.day >= oldest }
 
-        val friendIds = db["friendships"].select { filter { eq("status", "accepted") } }
+        val friendIds = db["friendships"].select(Cols.FRIENDSHIP) { filter { eq("status", "accepted") } }
             .decodeList<Friendship>()
             .map { if (it.requester == me.id) it.addressee else it.requester }
             .distinct()
 
         val friendsToday = if (friendIds.isEmpty()) emptyList() else {
-            val people = db["profiles"].select { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>()
-            val steps = db["daily_steps"].select {
+            val people = db["profiles"].select(Cols.PERSON) { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>()
+            val steps = db["daily_steps"].select(Cols.DAY) {
                 filter {
                     isIn("user_id", friendIds)
                     eq("day", today.toString())
@@ -92,5 +101,10 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
             }.decodeList<DailySteps>()
             if (updated.isEmpty()) table.insert(d)
         }
+    }
+
+    private companion object {
+        /** Days fetched again on a repeat load; older days are taken from the earlier load. */
+        const val RECENT_DAYS = 3
     }
 }

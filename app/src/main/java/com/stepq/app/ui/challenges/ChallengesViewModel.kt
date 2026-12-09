@@ -32,11 +32,22 @@ class ChallengesViewModel(private val repo: ChallengesRepository, private val co
     private val _state = MutableStateFlow(ChallengesUiState())
     val state: StateFlow<ChallengesUiState> = _state.asStateFlow()
 
+    private var loadedAt = 0L
+
+    /**
+     * For coming back to this tab: reloads only if the last load is over a minute old, so
+     * switching tabs back and forth doesn't download everything again. Pull to refresh
+     * still always reloads.
+     */
+    fun refreshIfStale() {
+        if (System.currentTimeMillis() - loadedAt > STALE_AFTER_MS) refresh()
+    }
+
     fun refresh() {
         _state.update { it.copy(refreshing = it.data != null) }
         viewModelScope.launch {
             repo.load(country())
-                .onSuccess { d -> _state.update { it.copy(loading = false, refreshing = false, error = null, data = d) } }
+                .onSuccess { d -> loadedAt = System.currentTimeMillis(); _state.update { it.copy(loading = false, refreshing = false, error = null, data = d) } }
                 .onFailure { _state.update { it.copy(loading = false, refreshing = false, error = "Couldn't load challenges. Pull to try again.") } }
         }
     }
@@ -150,3 +161,6 @@ fun rankingScope(country: String?, count: Int): String {
     val where = countryName(country)?.let { "Everyone in $it" } ?: "Everyone in your country"
     return "$where · ${com.stepq.app.ui.onboarding.formatSteps(count)} ${if (count == 1) "walker" else "walkers"}"
 }
+
+/** A tab reloads on return only after this long (pull to refresh always reloads). */
+private const val STALE_AFTER_MS = 60_000L
