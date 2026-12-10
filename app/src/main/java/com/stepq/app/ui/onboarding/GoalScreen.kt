@@ -99,7 +99,7 @@ fun GoalScreen(state: OnboardingViewModel, profiles: ProfileRepository?, onBack:
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "steps a day · about ${"%.1f".format(Locale.US, stepsToKm(state.dailyGoal))} km",
+            "steps a day, about ${"%.1f".format(Locale.US, stepsToKm(state.dailyGoal))} km",
             style = StepqType.Small, color = StepqColors.Muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -252,7 +252,7 @@ fun reminderSentMessage(name: String, left: Int?, limit: Int? = FriendsRepositor
 }
 
 fun remindersBanner(left: Int?, limit: Int? = FriendsRepository.FREE_REMINDERS_PER_DAY, pro: Boolean = false): String =
-    if (left == null) "Water reminders: unlimited${if (pro) " · StepQ Pro" else ""}"
-    else "Water reminders left today: $left of ${limit ?: left} · ${if (pro) "StepQ Pro" else "Free plan"}"
+    if (left == null) "Unlimited water reminders"
+    else "$left of ${limit ?: left} water reminders left today"
 
 internal fun String.firstName() = trim().substringBefore(' ')

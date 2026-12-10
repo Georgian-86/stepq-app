@@ -77,8 +77,8 @@ fun versusLine(day: ChatDay, friendFirstName: String): String? {
     val a = day.mine ?: return null
     val b = day.theirs ?: return null
     return when {
-        a == b -> "Dead heat 🤝"
-        a > b -> "You out-walked $friendFirstName by ${com.stepq.app.ui.onboarding.formatSteps(a - b)} 👑"
-        else -> "$friendFirstName out-walked you by ${com.stepq.app.ui.onboarding.formatSteps(b - a)} 👑"
+        a == b -> "Dead heat"
+        a > b -> "You out-walked $friendFirstName by ${com.stepq.app.ui.onboarding.formatSteps(a - b)}"
+        else -> "$friendFirstName out-walked you by ${com.stepq.app.ui.onboarding.formatSteps(b - a)}"
     }
 }

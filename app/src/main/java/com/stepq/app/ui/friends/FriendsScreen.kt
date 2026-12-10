@@ -238,7 +238,7 @@ private fun BoardRow(
             }
             val (d, unit) = distanceLabel(row.distanceM / 1000.0)
             Text(
-                "@${row.person.username} · $d $unit",
+                "$d $unit today",
                 style = StepqType.Small,
                 color = StepqColors.Muted,
                 maxLines = 1,

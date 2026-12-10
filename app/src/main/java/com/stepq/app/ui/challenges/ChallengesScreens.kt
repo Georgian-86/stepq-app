@@ -94,7 +94,7 @@ fun ChallengesScreen(
             Switch(monthly, onPeriod)
             Spacer(Modifier.height(16.dp))
             val data = state.data
-            PeriodCard(today, monthly, data?.let { rankingScope(it.country, if (monthly) it.monthlyCount else it.weeklyCount) })
+            PeriodCard(today, monthly)
             when {
                 data == null && state.loading -> com.stepq.app.ui.components.PodiumSkeleton(Modifier.padding(top = 20.dp))
                 data == null -> Text(state.error ?: "Couldn't load challenges.", style = StepqType.Body, color = StepqColors.TomatoText, modifier = Modifier.padding(top = 16.dp))
@@ -176,57 +176,19 @@ private fun Switch(monthly: Boolean, onPeriod: (Boolean) -> Unit) {
     }
 }
 
+/** One line: the period's dates and how long is left. Nothing else, so the podium comes first. */
 @Composable
-private fun PeriodCard(today: LocalDate, monthly: Boolean, scope: String?) {
-    Column(
+private fun PeriodCard(today: LocalDate, monthly: Boolean) {
+    Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(StepqDimens.RadiusM))
             .background(StepqColors.MangoSoft)
-            .padding(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (monthly) "This month" else "This week", style = StepqType.BodyStrong, color = StepqColors.Ink, modifier = Modifier.weight(1f))
-            Text(
-                endsIn(periodEnd(today, monthly)),
-                style = StepqType.SmallStrong,
-                color = StepqColors.Ink,
-                modifier = Modifier.clip(CircleShape).background(StepqColors.Mango).padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(periodLabel(today, monthly), style = StepqType.Small, color = StepqColors.Muted)
-        if (scope != null) Text(scope, style = StepqType.SmallStrong, color = StepqColors.Ink, modifier = Modifier.padding(top = 2.dp))
-        RewardLine(monthly)
-    }
-}
-
-/** Whether my plan can win this period's reward (weekly for everyone; monthly with Pro, by default). */
-@Composable
-private fun RewardLine(monthly: Boolean) {
-    val plan by com.stepq.app.data.Pro.plan.collectAsState()
-    val p = plan ?: return
-    val key = if (monthly) com.stepq.app.data.MyPlan.F.REWARD_MONTHLY else com.stepq.app.data.MyPlan.F.REWARD_WEEKLY
-    if (p.feature(key) == null) return
-    val eligible = p.has(key)
-    Row(
-        Modifier
-            .padding(top = 8.dp)
-            .clip(CircleShape)
-            .background(if (eligible) StepqColors.White else com.stepq.app.ui.theme.ProColors.Champagne2)
-            .clickable(enabled = !eligible, role = Role.Button) { com.stepq.app.ui.components.ProSheets.show(key) }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            if (eligible) "🎁 You can win this ${if (monthly) "month" else "week"}'s reward" else "🎁 Monthly reward is for Pro members",
-            style = StepqType.Small,
-            color = StepqColors.Ink,
-        )
-        if (!eligible) {
-            Spacer(Modifier.width(6.dp))
-            com.stepq.app.ui.components.ProTag()
-        }
+        Text(periodLabel(today, monthly), style = StepqType.BodyStrong, color = StepqColors.Ink, modifier = Modifier.weight(1f))
+        Text(endsIn(periodEnd(today, monthly)), style = StepqType.SmallStrong, color = StepqColors.Deep)
     }
 }
 
@@ -367,7 +329,7 @@ private fun ChallengeRow(c: ChallengeCard, onOpen: () -> Unit) {
 fun challengeSubtitle(c: ChallengeCard): String {
     val goal = c.challenge.targetSteps?.let { "Walk ${formatSteps(it)} steps by ${shortDate(com.stepq.app.data.parseJavaInstant(c.challenge.endsAt))}" }
         ?: "Ends ${shortDate(com.stepq.app.data.parseJavaInstant(c.challenge.endsAt))}"
-    val who = if (c.joined > 0) " · ${formatSteps(c.joined.toInt())} joined" else ""
+    val who = if (c.joined > 0) ", ${formatSteps(c.joined.toInt())} joined" else ""
     return goal + who
 }
 
@@ -399,7 +361,7 @@ fun ChallengeDetailScreen(card: ChallengeCard, joining: Boolean, onJoin: () -> U
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Fact(Icons.Outlined.CalendarMonth, "Ends ${shortDate(end)} · ${daysLeft(end)}")
+            Fact(Icons.Outlined.CalendarMonth, "Ends ${shortDate(end)}, ${daysLeft(end)}")
             Fact(Icons.Outlined.Group, joinedLabel(card.joined))
             c.reward?.let { Fact(Icons.Outlined.CardGiftcard, it) }
             c.description?.let {
@@ -484,7 +446,7 @@ fun ChallengeJoinedScreen(card: ChallengeCard, onDone: () -> Unit, onShare: () -
         Spacer(Modifier.weight(1f))
         Image(painterResource(R.drawable.piko_cheer), contentDescription = null, Modifier.size(160.dp))
         Spacer(Modifier.height(20.dp))
-        Text("You're in!", style = StepqType.Title, color = StepqColors.Ink)
+        Text("You're in", style = StepqType.Title, color = StepqColors.Ink)
         Spacer(Modifier.height(10.dp))
         val end = shortDate(com.stepq.app.data.parseJavaInstant(c.endsAt))
         Text(

@@ -75,7 +75,7 @@ class LaunchPolishTest {
         val yesterday = days[1]
         assertEquals(9000, yesterday.theirs)
         assertEquals(5001, yesterday.mine)
-        assertEquals("Meera out-walked you by 3,999 👑", versusLine(yesterday, "Meera"))
+        assertEquals("Meera out-walked you by 3,999", versusLine(yesterday, "Meera"))
         assertEquals(3, days.first { it.streakDay == 3 }.milestone)
     }
 

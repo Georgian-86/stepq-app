@@ -99,7 +99,7 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
             if (plan?.isPro == true) {
                 ProHero(p, state.stats)
                 Spacer(Modifier.height(12.dp))
-                com.stepq.app.ui.components.ProRow("Your Pro membership", "Themes, photo, BFF, restores and more", { onAction(ProfileAction.Pro) })
+                com.stepq.app.ui.components.ProRow("Your Pro membership", null, { onAction(ProfileAction.Pro) })
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     com.stepq.app.ui.components.PersonAvatar(p.avatar, 84.dp, p.id)
@@ -116,7 +116,7 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                com.stepq.app.ui.components.ProRow("StepQ Pro", "Your photo, themes, a BFF and unlimited posts", { onAction(ProfileAction.Pro) })
+                com.stepq.app.ui.components.ProRow("Upgrade to StepQ Pro", null, { onAction(ProfileAction.Pro) })
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat(formatSteps(state.stats.score), "StepQ score", Modifier.weight(1f))
@@ -125,11 +125,11 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Item(Icons.Outlined.Edit, "Edit profile", "Name, username, avatar") { onAction(ProfileAction.EditProfile) }
-            Item(Icons.Outlined.ManageAccounts, "Account", "Email, password, delete account") { onAction(ProfileAction.Account) }
-            Item(Icons.Outlined.Insights, "Insights", "Your steps over time") { onAction(ProfileAction.Insights) }
-            Item(Icons.Outlined.TrackChanges, "Daily goal", "${formatSteps(p.dailyGoal)} steps" + (p.nextDailyGoal?.let { " · ${formatSteps(it)} from tomorrow" } ?: "")) { onAction(ProfileAction.Goal) }
-            Item(Icons.Outlined.Link, "Connected apps", stepSource) { onAction(ProfileAction.ConnectedApps) }
+            Item(Icons.Outlined.Edit, "Edit profile") { onAction(ProfileAction.EditProfile) }
+            Item(Icons.Outlined.ManageAccounts, "Account") { onAction(ProfileAction.Account) }
+            Item(Icons.Outlined.Insights, "Insights") { onAction(ProfileAction.Insights) }
+            Item(Icons.Outlined.TrackChanges, "Daily goal") { onAction(ProfileAction.Goal) }
+            Item(Icons.Outlined.Link, "Connected apps") { onAction(ProfileAction.ConnectedApps) }
             Item(Icons.Outlined.NotificationsNone, "Notifications") { onAction(ProfileAction.Notifications) }
             Item(Icons.Outlined.Shield, "Privacy and data") { onAction(ProfileAction.Privacy) }
             Item(Icons.AutoMirrored.Outlined.HelpOutline, "Help and feedback") { onAction(ProfileAction.Help) }
@@ -148,10 +148,8 @@ private fun ProHero(p: com.stepq.app.data.Profile, stats: ProfileStats) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 com.stepq.app.ui.components.PersonAvatar(p.avatar, 88.dp, p.id)
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(p.displayName, style = StepqType.Heading, color = StepqColors.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    com.stepq.app.ui.components.NameWithCrown(p.displayName, StepqType.Heading, StepqColors.White)
                     Text("@${p.username}", style = StepqType.Small, color = com.stepq.app.ui.theme.ProColors.OnNightMuted)
-                    Spacer(Modifier.height(6.dp))
-                    com.stepq.app.ui.components.ProBadge()
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,8 +187,8 @@ private fun Item(icon: ImageVector, label: String, value: String? = null, color:
         ) {
             Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
-            Text(label, style = StepqType.Body, color = color, modifier = Modifier.weight(1f))
-            value?.let { Text(it, style = StepqType.Small, color = StepqColors.Muted) }
+            Text(label, style = StepqType.Body, color = color, maxLines = 1, modifier = Modifier.weight(1f))
+            value?.let { Text(it, style = StepqType.Small, color = StepqColors.Muted, maxLines = 1) }
             if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = StepqColors.Ink)
         }
         HorizontalDivider(color = StepqColors.Line)

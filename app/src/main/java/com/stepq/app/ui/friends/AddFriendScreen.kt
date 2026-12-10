@@ -233,7 +233,7 @@ private fun SuggestionRow(
             Text(highlight(s.displayName, q), style = StepqType.BodyStrong, color = StepqColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = buildString {
                 append("@").append(s.username)
-                if (s.mutual > 0) append(" · ").append(s.mutual).append(if (s.mutual == 1L) " mutual friend" else " mutual friends")
+                if (s.mutual > 0) append(", ").append(s.mutual).append(if (s.mutual == 1L) " mutual friend" else " mutual friends")
             }
             Text(highlight(sub, q, from = 1), style = StepqType.Small, color = StepqColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

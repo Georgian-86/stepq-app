@@ -98,7 +98,7 @@ fun ProfileRoute(repo: ProfileRepository, auth: AuthRepository?) {
                 onInsights = { page = "insights" },
                 onBack = { page = null },
                 onMessage = { vm.showToast(it) },
-                checkout = com.stepq.app.ui.pro.rememberProCheckout(onBought = { vm.showToast("Welcome to StepQ Pro!") }),
+                checkout = com.stepq.app.ui.pro.rememberProCheckout(onBought = { vm.showToast("Welcome to StepQ Pro") }),
                 wallet = com.stepq.app.data.Payments.wallet.collectAsState().value,
             )
             "insights" -> com.stepq.app.ui.pro.InsightsScreen(

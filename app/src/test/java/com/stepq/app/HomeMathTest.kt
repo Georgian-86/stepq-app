@@ -47,7 +47,7 @@ class HomeMathTest {
         assertEquals(listOf("Zoya", "Meera"), g.endingTonight.map { it.person.displayName })
         assertEquals(listOf("Arjun"), g.going.map { it.person.displayName })
         assertEquals(listOf("Kabir"), g.notStarted.map { it.person.displayName })
-        assertEquals("104 💯 ⏳", com.stepq.app.ui.home.streakBadge(g.endingTonight[0]))
+        assertEquals("104 💯", com.stepq.app.ui.home.streakBadge(g.endingTonight[0]))
         assertEquals("12", com.stepq.app.ui.home.streakBadge(g.going[0]))
     }
 

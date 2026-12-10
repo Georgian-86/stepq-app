@@ -685,6 +685,12 @@ class ScreenshotTest {
         com.stepq.app.ui.pro.InsightsScreen(proPlan, 8000, onBack = {}, onLocked = {}, load = { fakeHistory(it) })
     })
 
+    /** The whole Insights page, top to bottom, for the tiles at the end. */
+    @Config(qualifiers = "w390dp-h2100dp-xxhdpi")
+    @Test fun p6InsightsFull() = snap("P6c-insights-full", withPlan(proPlan) {
+        com.stepq.app.ui.pro.InsightsScreen(proPlan, 8000, onBack = {}, onLocked = {}, load = { fakeHistory(it) })
+    })
+
     @Test fun p6InsightsFree() = snap("P6b-insights-free", withPlan(freePlan) {
         com.stepq.app.ui.pro.InsightsScreen(freePlan, 8000, onBack = {}, onLocked = {}, load = { fakeHistory(it) })
     })

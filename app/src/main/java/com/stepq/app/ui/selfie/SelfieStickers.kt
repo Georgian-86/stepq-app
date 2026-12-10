@@ -101,7 +101,7 @@ private fun StreakTag(friend: SelfieFriend, stats: SelfieStats, modifier: Modifi
     ) {
         Icon(StreakRunner, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(18.dp))
         Text(
-            " Day $day with ${friend.name.substringBefore(' ')} · ${formatSteps(stats.steps)} steps",
+            " Day $day with ${friend.name.substringBefore(' ')}, ${formatSteps(stats.steps)} steps",
             style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 14.sp, color = StepqColors.Ink),
         )
     }
@@ -316,7 +316,7 @@ private fun BoxScope.PikoSticker(s: SelfieStats) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(
-                if (s.goalReached) "Goal smashed!" else "Look at us go!",
+                if (s.goalReached) "Goal reached" else "Out walking",
                 style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 13.sp, color = StepqColors.Deep),
             )
             Text(formatSteps(s.steps), style = TextStyle(fontFamily = Fredoka, fontWeight = FontWeight(600), fontSize = 34.sp, lineHeight = 36.sp, color = StepqColors.Ink))
@@ -367,7 +367,7 @@ private fun BoxScope.PosterSticker(s: SelfieStats) {
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "%.1f km · %d kcal · %s".format(Locale.ENGLISH, s.km, s.kcal, s.day.format(longDate)),
+                "%.1f km   %d kcal   %s".format(Locale.ENGLISH, s.km, s.kcal, s.day.format(longDate)),
                 style = onPhoto(14, 700, Nunito).copy(color = Color.White.copy(alpha = 0.9f)),
                 modifier = Modifier.weight(1f),
             )
