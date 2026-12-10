@@ -66,7 +66,7 @@ enum Demo {
             parentId: nil, parentUsername: nil, body: body, kind: steps == nil ? "thought" : "achievement",
             day: nil, steps: steps.map { KotlinInt(int: $0) }, goal: steps == nil ? nil : KotlinInt(int: 8000),
             createdAt: at, likeCount: likes, replyCount: replies, repostCount: 1, liked: id == "2", reposted: false,
-            entryAt: at, repostedBy: nil, depth: 0, pending: false
+            entryAt: at, repostedBy: nil, depth: 0, pending: false, imagePath: nil
         )
     }
 
