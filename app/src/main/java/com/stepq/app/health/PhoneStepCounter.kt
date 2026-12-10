@@ -9,6 +9,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.channels.awaitClose
@@ -45,25 +46,46 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
     val isReady: Boolean get() = isAvailable && hasPermission
 
     /** Takes a reading for [userId] and returns their steps per day for the days kept so far. */
-    suspend fun sync(userId: String, today: LocalDate): Map<String, Int> {
+    suspend fun sync(userId: String, today: LocalDate = LocalDate.now()): Map<String, Int> {
         if (!isReady) return load(userId).days
         val counter = readCounter() ?: return load(userId).days
         return record(userId, counter, today)
     }
 
-    /** Adds one counter value to [userId]'s ledger and returns their steps per day. */
+    /**
+     * Adds one counter value to [userId]'s ledger and returns their steps per day. [today] is
+     * only used by tests that pin the day; the reading is stamped with the current time.
+     */
     @Synchronized
-    fun record(userId: String, counter: Long, today: LocalDate): Map<String, Int> {
-        val bootTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+    fun record(userId: String, counter: Long, today: LocalDate = LocalDate.now()): Map<String, Int> {
+        val now = System.currentTimeMillis()
+        val bootTime = now - SystemClock.elapsedRealtime()
         // Steps since the phone booted only count for the first account used on it. A later
         // account starts from its first reading, so it doesn't inherit someone else's walk.
         val firstAccount = accounts.since(userId) == 0L
-        val bootedToday = firstAccount &&
-            Instant.ofEpochMilli(bootTime).atZone(ZoneId.systemDefault()).toLocalDate() == today
-        val ledger = load(userId).record(counter, bootTime, today, bootedToday)
+        val zone = ZoneId.systemDefault()
+        val bootedToday = firstAccount && Instant.ofEpochMilli(bootTime).atZone(zone).toLocalDate() == today
+        // Tests pin [today]; keep the reading on that day if the clock says otherwise.
+        val at = if (Instant.ofEpochMilli(now).atZone(zone).toLocalDate() == today) now
+        else today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val ledger = load(userId).record(counter, bootTime, at, zone, bootedToday, bootCount())
         save(userId, ledger)
+        prefs.edit().putString(ACTIVE_USER, userId).apply()
         return ledger.days
     }
+
+    /**
+     * The account whose steps the background reading goes to: the last one that counted on
+     * this phone. Cleared on log-out, so nothing is counted for someone who left.
+     */
+    var activeUser: String?
+        get() = prefs.getString(ACTIVE_USER, null)
+        set(value) { prefs.edit().putString(ACTIVE_USER, value).apply() }
+
+    /** Android's count of boots since the phone was set up, or null where it isn't kept. */
+    private fun bootCount(): Int? =
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }
+            .getOrDefault(-1).takeIf { it >= 0 }
 
     /** Every new counter value while collected (a few per second while walking). */
     fun counterUpdates(): Flow<Long> = callbackFlow {
@@ -117,6 +139,8 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
                 lastValue = if (o.has("last")) o.getLong("last") else null,
                 bootTimeMs = o.optLong("boot"),
                 days = days,
+                lastAtMs = if (o.has("at")) o.getLong("at") else null,
+                bootCount = if (o.has("boots")) o.getInt("boots") else null,
             )
         }.getOrDefault(StepLedger())
     }
@@ -139,11 +163,14 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
             .put("boot", ledger.bootTimeMs)
             .put("days", JSONObject(ledger.days))
         ledger.lastValue?.let { o.put("last", it) }
+        ledger.lastAtMs?.let { o.put("at", it) }
+        ledger.bootCount?.let { o.put("boots", it) }
         prefs.edit().putString(keyFor(userId), o.toString()).apply()
     }
 
     private companion object {
         const val LEGACY_KEY = "ledger"
+        const val ACTIVE_USER = "active_user"
         const val READ_TIMEOUT_MS = 3_000L
     }
 }
