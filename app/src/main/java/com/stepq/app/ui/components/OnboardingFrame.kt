@@ -64,6 +64,8 @@ fun OnboardingFrame(
     bottom: @Composable ColumnScope.() -> Unit,
     centered: Boolean = false,
     header: (@Composable () -> Unit)? = null,
+    /** Puts a close (✕) button at the top right, for pages that can be left without finishing. */
+    onClose: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // The phone's back gesture does what the arrow does (and never closes the app mid-sign-up).
@@ -77,7 +79,7 @@ fun OnboardingFrame(
                 if (onBack != null) BackArrow(onBack, chevron = true)
             }
         } else {
-            PageHeader(title, onBack)
+            PageHeader(title, onBack, trailing = onClose?.let { { CloseButton(it) } })
         }
         if (step != null) StepProgress(step, Modifier.padding(top = 8.dp))
         Column(

@@ -53,8 +53,8 @@ fun postedAgo(at: Instant, now: Instant): String {
 
 private fun plural(n: Long, word: String) = "$n $word${if (n == 1L) "" else "s"}"
 
-private val cardDate = DateTimeFormatter.ofPattern("EEE, d MMM · h:mm a", Locale.ENGLISH)
-private val plannerDate = DateTimeFormatter.ofPattern("EEE d MMM · h:mm a", Locale.ENGLISH)
+private val cardDate = DateTimeFormatter.ofPattern("EEE, d MMM, h:mm a", Locale.ENGLISH)
+private val plannerDate = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Locale.ENGLISH)
 private val sheetDate = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Locale.ENGLISH)
 private val timeOnly = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
@@ -68,7 +68,7 @@ fun timeLabel(t: LocalTime): String = timeOnly.format(t)
 
 /** A20: "Morning run, easy pace · Carter Road, Sun 18 Oct, 6:30 AM". */
 fun sheetSummary(run: QRun, zone: ZoneId): String =
-    "${run.title} · ${shortPlace(run.placeName)}, ${sheetDate.format(run.startsAt.atZone(zone))}"
+    "${run.title}, ${shortPlace(run.placeName)}, ${sheetDate.format(run.startsAt.atZone(zone))}"
 
 /** The first part of an address: "Carter Road Promenade, Bandra West" → "Carter Road Promenade". */
 fun shortPlace(place: String): String = place.substringBefore(',').trim()
@@ -77,7 +77,7 @@ fun shortPlace(place: String): String = place.substringBefore(',').trim()
 fun joinedMessage(run: QRun, zone: ZoneId, remind: Boolean): String {
     val z = run.startsAt.atZone(zone)
     val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH).format(z)
-    return "You're in! ${run.title} at ${shortPlace(run.placeName)}, $day at ${timeOnly.format(z)}." +
+    return "You're in. ${run.title} at ${shortPlace(run.placeName)}, $day at ${timeOnly.format(z)}." +
         if (remind) " We'll remind you an hour before." else " Add it to your calendar so you don't miss it."
 }
 

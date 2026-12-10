@@ -147,7 +147,7 @@ private fun Header(row: StreakRow, today: LocalDate, onBack: () -> Unit) {
             Text(
                 buildString {
                     start?.let { append("Since ${chatDayLabel(it, today)}") }
-                    if (next != null) append(" · ${next - row.streak} more ${if (next - row.streak == 1) "day" else "days"} to $next")
+                    if (next != null) append(". ${next - row.streak} more ${if (next - row.streak == 1) "day" else "days"} to $next")
                 },
                 style = StepqType.Small, color = StepqColors.Muted,
             )
@@ -165,7 +165,7 @@ private fun DayBlock(d: ChatDay, today: LocalDate, first: String) {
         )
         d.milestone?.let { m ->
             Text(
-                "🎉 $m-day streak!",
+                "$m-day streak",
                 style = StepqType.SmallStrong, color = StepqColors.Ink,
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
@@ -242,7 +242,7 @@ private fun Footer(row: StreakRow, mySteps: Int, sharing: Boolean, first: String
         } else {
             if (row.streak > 0) {
                 Text(
-                    "⏳ Ends in ${timeLeftToday(LocalDateTime.now())}. Share to keep your ${row.streak}-day streak with $first.",
+                    "Ends in ${timeLeftToday(LocalDateTime.now())}. Share to keep your ${row.streak}-day streak with $first.",
                     style = StepqType.SmallStrong,
                     color = if (endsSoon(LocalDateTime.now().toLocalTime())) StepqColors.TomatoText else StepqColors.Ink,
                     modifier = Modifier.padding(bottom = 8.dp),

@@ -266,8 +266,8 @@ fun CreateGroupScreen(
         StepqButton(
             when (picked.size) {
                 0 -> "Create group"
-                1 -> "Create group · 1 friend"
-                else -> "Create group · ${picked.size} friends"
+                1 -> "Create group with 1 friend"
+                else -> "Create group with ${picked.size} friends"
             },
             { onCreate(name, picked) },
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -303,7 +303,7 @@ fun GroupScreen(
             val by = if (group.group.createdBy == myId) "Created by you"
             else group.members.firstOrNull { it.person.id == group.group.createdBy }?.let { "Created by ${it.person.displayName.firstName()}" }
             Text(
-                listOfNotNull("${group.members.size} ${if (group.members.size == 1) "member" else "members"}", by).joinToString(" · "),
+                listOfNotNull("${group.members.size} ${if (group.members.size == 1) "member" else "members"}", by).joinToString(", "),
                 style = StepqType.Body,
                 color = StepqColors.Muted,
             )
@@ -436,6 +436,6 @@ fun shareText(context: Context, text: String) {
 }
 
 fun appInviteText(username: String?): String =
-    "Walk with me on StepQ! Get the app at https://stepq.in" + (username?.let { " and add me: @$it" } ?: "")
+    "Walk with me on StepQ. Get the app at https://stepq.in" + (username?.let { " and add me: @$it" } ?: "")
 
 fun groupInvite(group: GroupToday) = groupInviteText(group.group.name, group.group.inviteCode)

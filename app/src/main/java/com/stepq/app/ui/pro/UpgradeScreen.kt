@@ -145,9 +145,12 @@ fun UpgradeScreen(
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = ProColors.OnNightMuted)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(StepqColors.White.copy(alpha = 0.12f)),
+                ) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = StepqColors.White)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -184,7 +187,7 @@ fun UpgradeScreen(
             if (checkout != null) ProPlanPicker(checkout, onNight = true) else AskBlock(asked, onAsk)
             Spacer(Modifier.height(6.dp))
             TextButton(onClick = onExplore) {
-                Text("Explore Pro benefits  ›", style = StepqType.BodyStrong, color = ProColors.GoldOnNight)
+                Text("See everything in Pro", style = StepqType.BodyStrong, color = ProColors.GoldOnNight)
             }
             TextButton(onClick = onClose) {
                 Text("Maybe later", style = StepqType.SmallStrong, color = ProColors.OnNightMuted)
@@ -323,7 +326,7 @@ fun ProPlanPicker(checkout: ProCheckout, onNight: Boolean) {
         )
         Spacer(Modifier.height(2.dp))
         GoldButton(
-            if (checkout.busy) "Confirming…" else "Get StepQ Pro · ${chosen.text}/${if (chosen.periodMonths == 12) "year" else "month"}",
+            if (checkout.busy) "Confirming…" else "Get StepQ Pro for ${chosen.text}/${if (chosen.periodMonths == 12) "year" else "month"}",
             { checkout.onBuy(chosen.product) },
             enabled = !checkout.busy,
         )
@@ -465,26 +468,17 @@ object UpgradePrompt {
     var showing by mutableStateOf(false)
     fun show() { showing = true }
 
-    private const val PREFS = "stepq"
-    private const val FIRST = "upgrade_first_seen"
-    private const val LAST = "upgrade_last_shown"
+    /** Away from the app at least this long counts as opening it again. */
+    const val REOPEN_AFTER_MS = 30L * 60 * 1000
 
-    /** Whether to pop it up now; records the time if so. */
-    fun dueNow(context: android.content.Context, plan: MyPlan, alreadyAsked: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (plan.isPro || alreadyAsked) return false
-        val days = plan.feature(MyPlan.F.UPGRADE_POPUP_DAYS)?.mine ?: return false
-        if (days <= 0) return false
-        val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-        val first = prefs.getLong(FIRST, 0L)
-        if (first == 0L) {
-            prefs.edit().putLong(FIRST, nowMs).apply()
-            return false
-        }
-        val day = 24L * 60 * 60 * 1000
-        if (nowMs - first < day) return false
-        if (nowMs - prefs.getLong(LAST, 0L) < days * day) return false
-        prefs.edit().putLong(LAST, nowMs).apply()
-        return true
+    /**
+     * Whether to pop it up as the app opens: every time, for everyone not on Pro. An admin can
+     * still switch it off by setting the plan's pop-up value to 0.
+     */
+    fun dueOnOpen(plan: MyPlan): Boolean {
+        if (plan.isPro) return false
+        val days = plan.feature(MyPlan.F.UPGRADE_POPUP_DAYS)?.mine
+        return days == null || days > 0
     }
 }
 
@@ -495,11 +489,27 @@ fun UpgradeHost(profiles: com.stepq.app.data.ProfileRepository?) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var asked by androidx.compose.runtime.remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(plan != null, plan?.isPro) {
+    // Each time the app opens (a fresh start, or back after a while away), on whatever page.
+    var opens by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        var leftAt = 0L
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> leftAt = System.currentTimeMillis()
+                androidx.lifecycle.Lifecycle.Event.ON_START ->
+                    if (leftAt > 0 && System.currentTimeMillis() - leftAt >= UpgradePrompt.REOPEN_AFTER_MS) opens++
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    androidx.compose.runtime.LaunchedEffect(plan != null, plan?.isPro, opens) {
         val p = plan ?: return@LaunchedEffect
         if (p.isPro) return@LaunchedEffect
         asked = profiles?.onProWaitlist()?.getOrNull() ?: false
-        if (UpgradePrompt.dueNow(context, p, asked)) UpgradePrompt.show()
+        if (UpgradePrompt.dueOnOpen(p)) UpgradePrompt.show()
     }
     if (!UpgradePrompt.showing) return
     var benefits by androidx.compose.runtime.remember { mutableStateOf(false) }

@@ -59,6 +59,7 @@ class StepqApplication : Application() {
                 // Stop any Pro subscription first, so a deleted account is never charged again.
                 com.stepq.app.data.Payments.cancelForAccountDeletion()
                 com.stepq.app.data.Pro.deleteAllMyPhotos()
+                community.deleteAllMyPhotos()
             },
         )
         profiles = ProfileRepository(Supabase.client)
@@ -70,6 +71,11 @@ class StepqApplication : Application() {
         qruns = com.stepq.app.data.QRunsRepository(Supabase.client)
         challenges = com.stepq.app.data.ChallengesRepository(Supabase.client, profiles)
         community = com.stepq.app.data.CommunityRepository(Supabase.client, profiles)
+        com.stepq.app.ui.community.PostPhotos.loader = { path -> community.photoBytes(path) }
+        // The StepQ camera is the only way to put a photo in a Community post.
+        com.stepq.app.ui.selfie.StepSelfie.poster = { jpeg ->
+            community.createPhotoPost(jpeg).map { com.stepq.app.data.Pro.refreshAsync(); Unit }
+        }
         createNotificationChannel()
         com.stepq.app.push.WaterInbox.schedule(this)
         com.stepq.app.health.StepReadingWorker.schedule(this)

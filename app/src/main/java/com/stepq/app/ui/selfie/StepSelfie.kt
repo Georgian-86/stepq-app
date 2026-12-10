@@ -45,6 +45,22 @@ object StepSelfie {
     private val _stats = MutableStateFlow(SelfieStats())
     val stats: StateFlow<SelfieStats> = _stats.asStateFlow()
 
+    /**
+     * Posts a finished picture to the Community feed (set once at start-up). The camera is the
+     * only way to put a photo in a post: the community has no upload of its own.
+     */
+    var poster: (suspend (jpeg: ByteArray) -> Result<Unit>)? = null
+
+    /** When a picture last went to the Community feed, so the feed can reload. */
+    var postedAt by mutableStateOf(0L)
+        private set
+
+    fun posted() { postedAt = System.currentTimeMillis() }
+
+    /** Opened from the Community feed: the picture is meant for a post. */
+    var forCommunity by mutableStateOf(false)
+        private set
+
     /** Set while the camera was opened from a streak chat. */
     var friend by mutableStateOf<SelfieFriend?>(null)
         private set
@@ -53,8 +69,9 @@ object StepSelfie {
      * Opens the camera. [steps] is today's count where the caller knows it (Streaks reads it
      * itself), so the sticker never shows less than the screen it came from.
      */
-    fun show(friend: SelfieFriend? = null, steps: Int? = null) {
+    fun show(friend: SelfieFriend? = null, steps: Int? = null, forCommunity: Boolean = false) {
         this.friend = friend
+        this.forCommunity = forCommunity
         if (steps != null && steps > _stats.value.steps) _stats.value = _stats.value.copy(steps = steps)
         open = true
     }
@@ -62,6 +79,7 @@ object StepSelfie {
     fun close() {
         open = false
         friend = null
+        forCommunity = false
     }
 
     fun update(stats: SelfieStats) {

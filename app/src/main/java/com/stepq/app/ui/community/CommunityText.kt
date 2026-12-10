@@ -45,7 +45,7 @@ fun postShareText(post: Post): String {
         post.isAchievement && post.steps != null -> {
             val walked = "$who walked ${formatSteps(post.steps ?: 0)} steps" +
                 (if (post.goalReached) " and hit their goal" else "") + " on StepQ"
-            if (post.body.isBlank()) "$walked 🎉" else "$walked: “${post.body.trim()}”"
+            if (post.body.isBlank()) walked else "$walked: “${post.body.trim()}”"
         }
         else -> "“${post.body.trim()}” by $who on StepQ"
     }
@@ -61,9 +61,9 @@ fun repliesLabel(n: Int): String = when (n) {
 
 /** Ideas to start a post with, shown as chips in the composer. */
 val postPrompts = listOf(
-    "Hit my goal today! 🎉",
-    "Morning walk done ☀️",
+    "Hit my goal today",
+    "Morning walk done",
     "Who's walking this evening?",
-    "New personal best 💪",
-    "Rainy day, indoor laps 🌧️",
+    "New personal best",
+    "Rainy day, indoor laps",
 )

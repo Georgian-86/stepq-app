@@ -37,7 +37,7 @@ fun AllSetScreen(firstName: String, dailyGoal: Int, onStart: () -> Unit) {
             com.stepq.app.ui.components.LottieOnce(R.raw.lottie_confetti, Modifier.size(360.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("You're all set, $firstName!", style = StepqType.Title, color = StepqColors.Ink, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
+        Text("You're all set, $firstName", style = StepqType.Title, color = StepqColors.Ink, textAlign = TextAlign.Center, modifier = Modifier.appear(2))
         Spacer(Modifier.height(10.dp))
         Text(modifier = Modifier.appear(3),
             text = 

@@ -116,17 +116,19 @@ fun InsightsScreen(
             Text("Insights", style = StepqType.Title, color = StepqColors.Ink)
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ranges.forEach { (days, label) ->
                 val locked = allowed != null && days > allowed
                 val on = span == days
                 Row(
                     Modifier
+                        .weight(1f)
                         .clip(CircleShape)
                         .background(if (on) ProColors.goldFlat else Brush.horizontalGradient(listOf(StepqColors.Mint, StepqColors.Mint)))
                         .clickable(role = Role.RadioButton) { if (locked) onLocked() else span = days }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Text(label, style = StepqType.SmallStrong, color = StepqColors.Ink)
                     if (locked) {
@@ -142,13 +144,13 @@ fun InsightsScreen(
         val i = remember(h, span, goal) { insights(h, goal, span, today) }
         NightCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DAILY AVERAGE · ${if (span == 365) "1 YEAR" else "$span DAYS"}", style = StepqType.Label, color = ProColors.GoldOnNight)
+                Text("DAILY AVERAGE, ${if (span == 365) "LAST YEAR" else "LAST $span DAYS"}", style = StepqType.Label, color = ProColors.GoldOnNight)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (history == null) "…" else "${formatSteps(i.average)} steps", style = StepqType.NumberL, color = StepqColors.White, modifier = Modifier.weight(1f))
                     i.trendPct?.let { TrendChip(it, i.span) }
                 }
                 Bars(h, span, goal)
-                Text("Gold bars: goal reached · line: your goal", style = StepqType.Small, color = ProColors.OnNightMuted)
+                Text("Gold bars are days at goal. The line is your goal.", style = StepqType.Small, color = ProColors.OnNightMuted)
             }
         }
         if (history == null) {
@@ -161,9 +163,9 @@ fun InsightsScreen(
         CoachCard(coachLine(i, goal))
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("${i.goalStreak}", "goal streak", Modifier.weight(1f), sub = "best ${i.longestGoalStreak}")
-            Tile("${i.goalDays}/${i.span}", "goal days", Modifier.weight(1f), sub = "${i.activeDays} active")
-            Tile(formatSteps(i.best?.steps ?: 0), "best day", Modifier.weight(1f), sub = i.best?.let { shortDate(it.day) } ?: "—")
+            Tile("${i.goalStreak}", "current goal streak", Modifier.weight(1f))
+            Tile("${i.goalDays}/${i.span}", "days at goal", Modifier.weight(1f))
+            Tile(formatSteps(i.best?.steps ?: 0), i.best?.let { "best day, ${shortDate(it.day)}" } ?: "best day", Modifier.weight(1f))
         }
         if (span >= 30) {
             Spacer(Modifier.height(12.dp))
@@ -185,16 +187,7 @@ fun InsightsScreen(
         Card("Your week rhythm") {
             WeekdayBars(i.byWeekday, i.strongestDay, goal)
             Spacer(Modifier.height(8.dp))
-            Text(
-                buildString {
-                    i.strongestDay?.let { append("Strongest: ${dayName(it)}") }
-                    i.weekendLift?.let { l ->
-                        val pct = (l * 100).toInt()
-                        if (pct != 0) append(" · weekends ${if (pct > 0) "+" else ""}$pct% vs weekdays")
-                    }
-                },
-                style = StepqType.Small, color = StepqColors.Muted,
-            )
+            weekRhythmLine(i)?.let { Text(it, style = StepqType.Small, color = StepqColors.Muted) }
         }
         i.landmark?.let { (place, times) ->
             Spacer(Modifier.height(12.dp))
@@ -206,7 +199,7 @@ fun InsightsScreen(
                     Column(Modifier.weight(1f)) {
                         Text("%.1f km walked".format(java.util.Locale.ENGLISH, i.km), style = StepqType.BodyStrong, color = StepqColors.Ink)
                         Text(
-                            if (times >= 1.95) "That's ${"%.1f".format(java.util.Locale.ENGLISH, times)}× ${place.name}" else "That's ${place.name}",
+                            if (times >= 1.95) "${"%.1f".format(java.util.Locale.ENGLISH, times)} times ${place.name}" else "More than ${place.name}",
                             style = StepqType.Small, color = StepqColors.Muted,
                         )
                     }
@@ -219,15 +212,15 @@ fun InsightsScreen(
                         color = StepqColors.Leaf, trackColor = StepqColors.Mint, drawStopIndicator = {},
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text("${"%.1f".format(java.util.Locale.ENGLISH, n.km - i.km)} km to ${n.name} ${n.emoji}", style = StepqType.Small, color = StepqColors.Muted)
+                    Text("${"%.1f".format(java.util.Locale.ENGLISH, n.km - i.km)} km more for ${n.name}", style = StepqType.Small, color = StepqColors.Muted)
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile("${formatSteps(i.kcal)}", "kcal burned", Modifier.weight(1f), sub = "≈ ${i.kcal / 260} samosas 🥟")
-            Tile(compact(i.yearPace), "a year at this pace", Modifier.weight(1f), sub = "${formatSteps(i.total)} so far")
-            if (i.bestWeek > 0) Tile(compact(i.bestWeek.toLong()), "best 7 days", Modifier.weight(1f), sub = i.bestWeekEnd?.let { "to ${shortDate(it.toString())}" } ?: "")
+            Tile(formatSteps(i.kcal), "calories burned", Modifier.weight(1f))
+            Tile(compact(i.yearPace), "steps a year at this pace", Modifier.weight(1f))
+            if (i.bestWeek > 0) Tile(compact(i.bestWeek.toLong()), "steps in your best 7 days", Modifier.weight(1f))
         }
         if (allowed != null && allowed < 365) {
             Spacer(Modifier.height(12.dp))
@@ -382,13 +375,22 @@ private fun Bars(history: List<HistoryDay>, span: Int, goal: Int) {
 }
 
 @Composable
-private fun Tile(value: String, label: String, modifier: Modifier, sub: String? = null) {
+private fun Tile(value: String, label: String, modifier: Modifier) {
+    // Every tile is the same height and centred: the number, then a label of up to two lines.
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(StepqColors.Page).padding(vertical = 12.dp, horizontal = 6.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(StepqColors.Page).padding(vertical = 14.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = StepqType.NumberM, color = StepqColors.Ink, maxLines = 1)
-        Text(label, style = StepqType.Small, color = StepqColors.Muted, maxLines = 1)
-        sub?.let { Text(it, style = StepqType.SmallStrong, color = StepqColors.Deep, maxLines = 1) }
+        Text(value, style = StepqType.NumberM, color = StepqColors.Ink, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = StepqType.Small,
+            color = StepqColors.Muted,
+            minLines = 2,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

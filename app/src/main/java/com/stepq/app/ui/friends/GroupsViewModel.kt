@@ -93,4 +93,4 @@ fun groupNameProblem(name: String): String? = when {
 }
 
 fun groupSummary(members: Int, steps: Int): String =
-    "$members ${if (members == 1) "member" else "members"} · ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps together today"
+    "$members ${if (members == 1) "member" else "members"}, ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps together today"

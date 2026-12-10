@@ -3,6 +3,7 @@ package com.stepq.app.data
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -42,6 +43,8 @@ data class Post(
     val depth: Int = 0,
     /** Mine and still waiting for an admin to approve it (from app.my_pending_posts()). */
     @kotlinx.serialization.Transient val pending: Boolean = false,
+    /** A photo from the StepQ camera, in the `post-photos` bucket (from app.post_photos()). */
+    @kotlinx.serialization.Transient val imagePath: String? = null,
 ) {
     val isAchievement: Boolean get() = kind == "achievement"
     val goalReached: Boolean get() = steps != null && goal != null && steps >= goal
@@ -57,6 +60,9 @@ enum class FeedScope(val value: String, val label: String) {
     Friends("friends", "Friends"),
     Mine("mine", "Your posts"),
 }
+
+@Serializable
+private data class PhotoRow(val id: String, @SerialName("image_path") val imagePath: String)
 
 @Serializable
 private data class LikeRow(@SerialName("post_id") val postId: String, @SerialName("user_id") val userId: String)
@@ -91,7 +97,53 @@ class CommunityRepository(private val client: SupabaseClient?, private val profi
                 if (before != null) put("p_before", before) else put("p_before", JsonNull)
                 put("p_limit", limit)
             },
-        ).decodeList<Post>().markPending()
+        ).decodeList<Post>().markPending().withPhotos()
+    }
+
+    /** Adds each post's photo, if it has one. Before the photo migration there are none. */
+    private suspend fun List<Post>.withPhotos(): List<Post> {
+        if (isEmpty()) return this
+        val photos = runCatching {
+            c().postgrest.rpc(
+                "post_photos",
+                buildJsonObject { put("p_ids", kotlinx.serialization.json.JsonArray(map { kotlinx.serialization.json.JsonPrimitive(it.id) })) },
+            ).decodeList<PhotoRow>().associate { it.id to it.imagePath }
+        }.getOrDefault(emptyMap())
+        return if (photos.isEmpty()) this else map { p -> photos[p.id]?.let { p.copy(imagePath = it) } ?: p }
+    }
+
+    /** A post photo's bytes (RLS: only people who can see the post). */
+    suspend fun photoBytes(path: String): ByteArray = c().storage.from(PHOTO_BUCKET).downloadAuthenticated(path)
+
+    /**
+     * Posts a picture made with the StepQ camera, with today's steps. Only the camera calls
+     * this: the community has no photo upload of its own. Returns the new post's id.
+     */
+    suspend fun createPhotoPost(jpeg: ByteArray, body: String = "", day: LocalDate = Dates.today()): Result<String> = runCatching {
+        val me = myId()
+        val path = "$me/post-${nowMillis()}.jpg"
+        val bucket = c().storage.from(PHOTO_BUCKET)
+        bucket.upload(path, jpeg) { upsert = false }
+        runCatching {
+            c().postgrest.rpc(
+                "create_photo_post",
+                buildJsonObject {
+                    put("p_body", body.trim())
+                    put("p_image", path)
+                    put("p_share_day", day.toString())
+                },
+            ).decodeAs<String>()
+        }.onFailure { runCatching { bucket.delete(path) } }.getOrThrow()
+    }
+
+    /** Before deleting the account: removes my post photos. Best effort. */
+    suspend fun deleteAllMyPhotos() {
+        val me = client?.auth?.currentUserOrNull()?.id ?: return
+        runCatching {
+            val bucket = c().storage.from(PHOTO_BUCKET)
+            val paths = bucket.list(me).map { "$me/${it.name}" }
+            if (paths.isNotEmpty()) bucket.delete(paths)
+        }
     }
 
     /** Marks my posts that are waiting for approval. Before the approval migration there are none. */
@@ -103,7 +155,7 @@ class CommunityRepository(private val client: SupabaseClient?, private val profi
 
     /** A post with what it replies to above it and its replies below. */
     suspend fun thread(postId: String): Result<List<Post>> = runCatching {
-        c().postgrest.rpc("post_thread", buildJsonObject { put("p_post", postId) }).decodeList<Post>().markPending()
+        c().postgrest.rpc("post_thread", buildJsonObject { put("p_post", postId) }).decodeList<Post>().markPending().withPhotos()
     }
 
     /** Posts a thought, a reply ([parentId]) or, with [shareDay], my steps for that day. Returns its id. */
@@ -160,5 +212,6 @@ class CommunityRepository(private val client: SupabaseClient?, private val profi
     companion object {
         const val PAGE = 25
         const val MAX_LENGTH = 500
+        const val PHOTO_BUCKET = "post-photos"
     }
 }

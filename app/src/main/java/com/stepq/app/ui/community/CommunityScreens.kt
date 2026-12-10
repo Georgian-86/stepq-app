@@ -109,6 +109,9 @@ fun CommunityFeed(
         }
     }
     LaunchedEffect(nearEnd, feed.posts.size) { if (nearEnd) onLoadMore() }
+    // A picture just posted from the StepQ camera: reload so it shows at the top.
+    val posted = com.stepq.app.ui.selfie.StepSelfie.postedAt
+    LaunchedEffect(posted) { if (posted > 0) onRefresh() }
 
     com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list) {
@@ -180,33 +183,36 @@ private fun ComposePrompt(me: Profile?, onCompose: (Boolean) -> Unit) {
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(StepqColors.LeafSoft)
-                    .clickable(onClickLabel = "Share today's steps", role = Role.Button) { onCompose(true) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Share today's steps", style = StepqType.SmallStrong, color = StepqColors.Deep)
-            }
-            // The step selfie camera: a photo with today's steps on a StepQ sticker.
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(StepqColors.Ink)
-                    .clickable(onClickLabel = "Step selfie", role = Role.Button) { com.stepq.app.ui.selfie.StepSelfie.show() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Step selfie", style = StepqType.SmallStrong, color = StepqColors.White)
+        // Two equal, quiet shortcuts: today's steps, or a picture from the StepQ camera. Photos
+        // only come from the camera; there's no upload from the gallery here.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ComposeShortcut(Icons.AutoMirrored.Outlined.DirectionsWalk, "Share steps", Modifier.weight(1f)) { onCompose(true) }
+            ComposeShortcut(Icons.Outlined.PhotoCamera, "StepQ camera", Modifier.weight(1f)) {
+                // Starting a thread is a Pro feature for Free members; the same limit applies here.
+                if (com.stepq.app.data.Pro.plan.value?.postsLeft == 0) {
+                    com.stepq.app.ui.components.ProSheets.show(com.stepq.app.data.MyPlan.F.COMMUNITY_POSTS)
+                } else {
+                    com.stepq.app.ui.selfie.StepSelfie.show(forCommunity = true)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ComposeShortcut(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .height(36.dp)
+            .clip(CircleShape)
+            .border(BorderStroke(1.dp, StepqColors.Line), CircleShape)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = StepqType.SmallStrong, color = StepqColors.Ink, maxLines = 1)
     }
 }
 
@@ -312,7 +318,7 @@ fun ThreadScreen(
                     PostRow(main, here, lineAbove = above.isNotEmpty(), showReplyingTo = above.isEmpty(), clickable = false)
                     PostDivider()
                     Text(
-                        if (main.replyCount == 0) "Replies" else "Replies · ${compactCount(main.replyCount)}",
+                        if (main.replyCount == 0) "Replies" else "Replies (${compactCount(main.replyCount)})",
                         style = StepqType.SmallStrong,
                         color = StepqColors.Ink,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

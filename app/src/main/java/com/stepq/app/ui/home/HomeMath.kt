@@ -122,8 +122,8 @@ fun shareToast(names: List<String>, steps: Int, streak: Int, firstToday: Boolean
     }
     val tail = when {
         !firstToday || names.size != 1 -> ""
-        streak <= 1 -> " Streak started!"
-        else -> " $streak-day streak!"
+        streak <= 1 -> " Streak started."
+        else -> " $streak-day streak."
     }
     return "Shared ${com.stepq.app.ui.onboarding.formatSteps(steps)} steps with $who.$tail"
 }
@@ -151,11 +151,10 @@ fun streakGroups(
     )
 }
 
-/** Snapchat-style marks next to a streak: 💯 at 100 days, ⏳ when it ends tonight. */
+/** The streak count, with 💯 at 100 days. "Ends tonight" is said in words next to it. */
 fun streakBadge(row: StreakRow): String = buildString {
     append(row.streak)
     if (row.streak >= 100) append(" 💯")
-    if (row.endsTonight) append(" ⏳")
 }
 
 /**
