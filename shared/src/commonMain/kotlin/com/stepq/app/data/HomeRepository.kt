@@ -36,7 +36,7 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
         val db = c.postgrest
         coroutineScope {
             val myDays = async {
-                db["daily_steps"].select {
+                db["daily_steps"].select(Cols.DAY) {
                     filter {
                         eq("user_id", me.id)
                         gte("day", today.minusDays(historyDays).toString())
@@ -46,16 +46,16 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
             }
             val streaks = async { StreakScore.friendStreaks(db, today) }
             val score = async { StreakScore.scores(db, listOf(me.id))?.let { it[me.id] ?: 0 } }
-            val friendIds = db["friendships"].select {
+            val friendIds = db["friendships"].select(Cols.FRIENDSHIP) {
                 filter { eq("status", "accepted") }
             }.decodeList<Friendship>()
                 .map { if (it.requester == me.id) it.addressee else it.requester }
                 .distinct()
 
             val friendsToday = if (friendIds.isEmpty()) emptyList() else {
-                val people = async { db["profiles"].select { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>() }
+                val people = async { db["profiles"].select(Cols.PERSON) { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>() }
                 val steps = async {
-                    db["daily_steps"].select {
+                    db["daily_steps"].select(Cols.DAY) {
                         filter {
                             isIn("user_id", friendIds)
                             eq("day", today.toString())

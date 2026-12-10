@@ -102,6 +102,7 @@ fun HomeScreen(
             celebrate = true
         }
     }
+    com.stepq.app.push.AskForNotificationsOnce(ready = !state.loading)
     com.stepq.app.ui.components.StepqRefreshBox(onRefresh = onRefresh, busy = state.loading, modifier = Modifier.fillMaxSize().background(StepqColors.White)) {
         if (state.loading && state.steps == 0) {
             HomeSkeleton()

@@ -71,16 +71,16 @@ class FriendsRepository(
     suspend fun load(today: LocalDate = Dates.todayIst()): Result<FriendsData?> = runCatching {
         val db = db()
         val me = profiles.mine().getOrThrow() ?: return@runCatching null
-        val links = db["friendships"].select().decodeList<Friendship>()
+        val links = db["friendships"].select(Cols.FRIENDSHIP).decodeList<Friendship>()
         val friendIds = links.filter { it.status == "accepted" }
             .map { if (it.requester == me.id) it.addressee else it.requester }
             .distinct()
         val sent = links.filter { it.status == "pending" && it.requester == me.id }.map { it.addressee }.toSet()
 
         val people = if (friendIds.isEmpty()) emptyList() else {
-            db["profiles"].select { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>()
+            db["profiles"].select(Cols.PERSON) { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>()
         }
-        val days = db["daily_steps"].select {
+        val days = db["daily_steps"].select(Cols.DAY) {
             filter {
                 isIn("user_id", friendIds + me.id)
                 eq("day", today.toString())

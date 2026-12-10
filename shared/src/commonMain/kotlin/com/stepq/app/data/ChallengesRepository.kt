@@ -104,8 +104,8 @@ class ChallengesRepository(private val client: SupabaseClient?, private val prof
 
         // Until the country_ranking migration is applied: everyone RLS shows me (friends, group mates).
         suspend fun visibleRank(start: LocalDate): Pair<List<Ranked>, Int> {
-            val people = db["profiles"].select().decodeList<PersonSummary>()
-            val days = db["daily_steps"].select {
+            val people = db["profiles"].select(Cols.PERSON).decodeList<PersonSummary>()
+            val days = db["daily_steps"].select(Cols.DAY) {
                 filter {
                     gte("day", start.toString())
                     lte("day", today.toString())
@@ -127,7 +127,15 @@ class ChallengesRepository(private val client: SupabaseClient?, private val prof
         val entries = db["challenge_entries"].select().decodeList<Entry>().associateBy { it.challengeId }
         val counts = runCatching { db.rpc("challenge_counts").decodeList<Count>() }.getOrDefault(emptyList())
             .associate { it.challengeId to it.joined }
-        val mySteps = db["daily_steps"].select { filter { eq("user_id", me.id) } }.decodeList<DailySteps>()
+        // Progress counts from when I joined, so only days since my earliest join in a running
+        // challenge are needed (none if I joined nothing), not my whole history.
+        val firstJoin = challenges.mapNotNull { entries[it.id]?.joinedAt?.let(::parseInstant) }.minOrNull()
+        val mySteps = if (firstJoin == null) emptyList<DailySteps>() else db["daily_steps"].select(Cols.DAY) {
+            filter {
+                eq("user_id", me.id)
+                gte("day", Dates.localDate(firstJoin).toString())
+            }
+        }.decodeList<DailySteps>()
 
         ChallengesData(
             me = me,

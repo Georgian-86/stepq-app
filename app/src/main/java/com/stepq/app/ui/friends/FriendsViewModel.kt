@@ -50,10 +50,21 @@ class FriendsViewModel(private val repo: FriendsRepository) : ViewModel() {
     private val _state = MutableStateFlow(FriendsUiState())
     val state: StateFlow<FriendsUiState> = _state.asStateFlow()
 
+    private var loadedAt = 0L
+
+    /**
+     * For coming back to this tab: reloads only if the last load is over a minute old, so
+     * switching tabs back and forth doesn't download everything again. Pull to refresh
+     * still always reloads.
+     */
+    fun refreshIfStale() {
+        if (System.currentTimeMillis() - loadedAt > STALE_AFTER_MS) refresh()
+    }
+
     fun refresh() {
         viewModelScope.launch {
             repo.load()
-                .onSuccess { data -> _state.update { it.copy(loading = false, error = null, data = data) } }
+                .onSuccess { data -> loadedAt = System.currentTimeMillis(); _state.update { it.copy(loading = false, error = null, data = data) } }
                 .onFailure { _state.update { it.copy(loading = false, error = "Couldn't load your friends. Pull to try again.") } }
         }
     }
@@ -256,3 +267,6 @@ fun remindersBanner(left: Int?, limit: Int? = FriendsRepository.FREE_REMINDERS_P
     else "$left of ${limit ?: left} water reminders left today"
 
 internal fun String.firstName() = trim().substringBefore(' ')
+
+/** A tab reloads on return only after this long (pull to refresh always reloads). */
+private const val STALE_AFTER_MS = 60_000L

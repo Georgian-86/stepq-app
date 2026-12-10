@@ -32,7 +32,7 @@ fun ChallengesRoute(repo: ChallengesRepository) {
     var justJoined by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
-        vm.refresh()
+        vm.refreshIfStale()
         onPauseOrDispose { }
     }
 

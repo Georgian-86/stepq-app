@@ -42,6 +42,7 @@ class StepqApplication : Application() {
         super.onCreate()
         com.stepq.app.debug.CrashLog.install(this)
         Supabase.init(this)
+        com.stepq.app.data.Pro.photoCacheDir = java.io.File(cacheDir, "photos")
         com.stepq.app.data.PasswordRecovery.init(
             com.russhwolf.settings.SharedPreferencesSettings(getSharedPreferences("stepq_auth_flags", MODE_PRIVATE)),
         )
@@ -50,6 +51,8 @@ class StepqApplication : Application() {
             Supabase.client,
             beforeLogOut = {
                 PushTokens.unregister()
+                // Other people's photos shouldn't stay on the phone for whoever signs in next.
+                com.stepq.app.data.Pro.clearPhotoCache()
                 com.stepq.app.health.PhoneStepCounter(this).activeUser = null
                 com.stepq.app.ui.home.HomeCache.clear(this)
             },
