@@ -369,18 +369,18 @@ private val HeaderChipHeight = 36.dp
 /** The StepQ score in the top-right corner, with a shoe. */
 @Composable
 private fun ScoreBadge(score: Int) {
-    Row(
+    // The shoe and the number are each centred on the pill's middle line.
+    Box(
         Modifier
             .height(HeaderChipHeight)
             .clip(CircleShape)
             .background(StepqColors.MangoSoft)
             .semantics(mergeDescendants = true) { contentDescription = "StepQ score $score" }
             .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        // Tilted 30° clockwise, toe down, with a small rock every few seconds. Rotated, the
-        // toe of the sole sits on the bottom edge of the icon, which lines up with the digits'
-        // baseline, so the shoe stands on the same line as the number.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Tilted 30° clockwise, toe down, with a small rock every few seconds.
         val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "shoe")
         val angle by sway.animateFloat(
             initialValue = 30f,
@@ -401,10 +401,21 @@ private fun ScoreBadge(score: Int) {
             painterResource(R.drawable.ic_shoe),
             contentDescription = null,
             tint = StepqColors.Deep,
-            modifier = Modifier.size(18.dp).alignBy { it.measuredHeight }.graphicsLayer { rotationZ = angle; translationY = 1.dp.toPx() },
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = angle },
         )
         Spacer(Modifier.width(5.dp))
-        Text(score.toString(), style = StepqType.SmallStrong, color = StepqColors.Ink, modifier = Modifier.alignByBaseline())
+        Text(
+            score.toString(),
+            style = StepqType.SmallStrong.copy(
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                    androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                ),
+            ),
+            color = StepqColors.Ink,
+        )
+    }
     }
 }
 
