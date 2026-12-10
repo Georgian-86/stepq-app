@@ -134,13 +134,24 @@ fun insights(history: List<HistoryDay>, goal: Int, span: Int, today: LocalDate):
 
 /** One friendly, true sentence to act on, from the range's numbers. */
 fun coachLine(i: Insights, goal: Int): String = when {
-    i.activeDays == 0 -> "No steps in this range yet. A 10-minute walk is about 1,000 steps: start there."
+    i.activeDays == 0 -> "No steps in this range yet. A 10-minute walk is about 1,000 steps."
     i.goalStreak >= 3 -> "You've hit your goal ${i.goalStreak} days running. Tomorrow makes ${i.goalStreak + 1}."
-    (i.trendPct ?: 0) >= 10 -> "You're up ${i.trendPct}% on the ${periodName(i.span)} before. Whatever changed, keep it."
+    (i.trendPct ?: 0) >= 10 -> "You're up ${i.trendPct}% on the ${periodName(i.span)} before."
     i.quietestDay != null && i.strongestDay != null ->
         "${dayName(i.quietestDay)}s are your quietest. A walk after lunch on ${dayName(i.quietestDay)} adds about ${formatK(goal / 4)} steps."
     i.average < goal -> "You average ${formatK(goal - i.average)} steps under your goal. Two short walks a day close it."
     else -> "You're averaging above your goal. Try raising it by 500 steps."
+}
+
+/** "Saturday is your strongest day. Weekends are 14% above weekdays." Null without data. */
+fun weekRhythmLine(i: Insights): String? {
+    val parts = mutableListOf<String>()
+    i.strongestDay?.let { parts += "${dayName(it)} is your strongest day." }
+    i.weekendLift?.let { l ->
+        val pct = kotlin.math.abs((l * 100).toInt())
+        if (pct != 0) parts += "Weekends are $pct% ${if (l > 0) "above" else "below"} weekdays."
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
 }
 
 fun dayName(d: DayOfWeek): String = d.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)

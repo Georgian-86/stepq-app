@@ -47,10 +47,10 @@ class QRunLogicTest {
         assertEquals("1 minute ago", postedAgo(now.minusSeconds(90), now))
         assertEquals("Yesterday", postedAgo(now.minusSeconds(30 * 3600), now))
         val r = run("a", "2026-10-18T01:00:00Z")
-        assertEquals("Sun, 18 Oct · 6:30 AM", cardWhen(r.startsAt, ist))
-        assertEquals("Morning run, easy pace · Carter Road Promenade, Sun 18 Oct, 6:30 AM", sheetSummary(r, ist))
+        assertEquals("Sun, 18 Oct, 6:30 AM", cardWhen(r.startsAt, ist))
+        assertEquals("Morning run, easy pace, Carter Road Promenade, Sun 18 Oct, 6:30 AM", sheetSummary(r, ist))
         assertEquals(
-            "You're in! Morning run, easy pace at Carter Road Promenade, Sun 18 Oct at 6:30 AM. We'll remind you an hour before.",
+            "You're in. Morning run, easy pace at Carter Road Promenade, Sun 18 Oct at 6:30 AM. We'll remind you an hour before.",
             joinedMessage(r, ist, remind = true),
         )
     }

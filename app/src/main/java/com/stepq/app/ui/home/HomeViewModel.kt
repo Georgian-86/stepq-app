@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.stepq.app.data.HomeRepository
 import com.stepq.app.health.StepsReader
 import com.stepq.app.data.DailySteps
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,24 +71,65 @@ class HomeViewModel(
     private var unsaved: List<DailySteps> = emptyList()
     private var lastUpload = 0L
 
-    /** Pulls the last week from the step source, saves it, then reloads Home. Called on resume. */
-    fun refresh() {
-        viewModelScope.launch {
+    private val uploads = StepUploads(appContext)
+    private var refreshing: Job? = null
+    private var serverLoadedAt = 0L
+    private var historyLoadedOn: LocalDate? = null
+
+    /**
+     * Shows the last Home straight away (kept on the phone), then reads the step source, saves
+     * the days that changed and loads what's new from the server. Called on resume; [force]
+     * (pull to refresh) always goes to the server, while a resume within a couple of minutes
+     * of the last load only reads the phone.
+     */
+    fun refresh(force: Boolean = false) {
+        if (refreshing?.isActive == true && !force) return
+        refreshing?.cancel()
+        refreshing = viewModelScope.launch {
             val today = LocalDate.now()
+            // Another account signed in since Home last loaded: start over for them.
+            val signedIn = runCatching { com.stepq.app.data.Supabase.client?.auth?.currentUserOrNull()?.id }.getOrNull()
+            if (signedIn != null && data != null && data?.me?.id != signedIn) {
+                data = null
+                historyLoadedOn = null
+                serverLoadedAt = 0
+            }
+            if (data == null) HomeCache.read(appContext)?.takeIf { signedIn == null || it.me.id == signedIn }?.let { cached ->
+                data = cached
+                _state.value = build(cached, today, connected)
+            }
             val source = reader.source()
             connected = source != StepsReader.Source.None
-            // After the first load, only the last few days are fetched again (see HomeRepository).
-            val first = repo.load(today.kx, known = data?.myDays.orEmpty())
-            // Show what the server has straight away; the phone's newer steps follow.
-            first.getOrNull()?.let { fetched ->
-                if (_state.value.loading) {
-                    data = fetched
-                    _state.value = build(fetched, today, connected)
+
+            var fetched = data
+            val stale = System.currentTimeMillis() - serverLoadedAt > SERVER_EVERY_MS
+            if (force || stale || fetched == null || historyLoadedOn != today) {
+                val full = historyLoadedOn != today || fetched == null
+                val days = if (full) HomeRepository.HISTORY_DAYS else RECENT_DAYS
+                val result = repo.load(today.kx, days)
+                result.onSuccess { f ->
+                    if (f != null) {
+                        val previous = fetched
+                        fetched = if (full || previous == null) f
+                        else f.copy(myDays = mergeHistory(previous.myDays, f.myDays, today.minusDays(RECENT_DAYS.toLong()).toString()))
+                        serverLoadedAt = System.currentTimeMillis()
+                        if (full) historyLoadedOn = today
+                        data = fetched
+                        _state.value = build(fetched!!, today, connected)
+                    }
+                }.onFailure {
+                    if (fetched == null) {
+                        _state.value = _state.value.copy(loading = false, error = "Couldn't load your steps. Pull to try again.")
+                        return@launch
+                    }
                 }
             }
-            val me = first.getOrNull()?.me
+            val loaded = fetched ?: return@launch
+            val me = loaded.me
+
             var local: List<DailySteps> = emptyList()
-            if (connected && me != null) {
+            var score = loaded.score
+            if (connected) {
                 // Once a day, read the last 5 weeks so earlier weeks fill in on the week graph
                 // (Health Connect keeps them; the phone's own counter keeps 2 weeks).
                 val backfillKey = "${KEY_BACKFILLED}_${me.id}"
@@ -96,24 +138,23 @@ class HomeViewModel(
                     .onSuccess { if (backfill) prefs.edit().putString(backfillKey, today.toString()).apply() }
                     .onFailure { android.util.Log.w("StepqHealth", "Couldn't read steps", it) }
                     .getOrDefault(emptyList())
-                repo.saveDays(local).onFailure { android.util.Log.w("StepqHealth", "Couldn't save steps", it) }
+                // Only the days that changed since the last save go to the server.
+                val changed = uploads.changed(local)
+                if (changed.isNotEmpty()) {
+                    repo.saveDays(changed)
+                        .onSuccess {
+                            uploads.saved(changed)
+                            score = repo.myScore(me.id) ?: score
+                        }
+                        .onFailure { android.util.Log.w("StepqHealth", "Couldn't save steps", it) }
+                }
             }
-            val result = if (connected && me != null) {
-                repo.load(today.kx, known = first.getOrNull()?.myDays.orEmpty())
-            } else first
-            result
-                .onSuccess { fetched ->
-                    // Show what the phone counted even if the server copy is behind.
-                    val loaded = fetched?.let { it.copy(myDays = overlayDays(it.myDays, local)) }
-                    if (loaded != null) {
-                        data = loaded
-                        _state.value = build(loaded, today, connected)
-                        if (source == StepsReader.Source.Phone) startLive()
-                    }
-                }
-                .onFailure {
-                    _state.value = _state.value.copy(loading = false, error = "Couldn't load your steps. Pull to try again.")
-                }
+            // Show what the phone counted even if the server copy is behind.
+            val merged = loaded.copy(myDays = overlayDays(loaded.myDays, local), score = score)
+            data = merged
+            _state.value = build(merged, today, connected)
+            HomeCache.write(appContext, merged)
+            if (source == StepsReader.Source.Phone) startLive()
         }
     }
 
@@ -149,8 +190,12 @@ class HomeViewModel(
         if (rows.isEmpty()) return
         unsaved = emptyList()
         lastUpload = System.currentTimeMillis()
+        val changed = uploads.changed(rows)
+        if (changed.isEmpty()) return
         viewModelScope.launch {
-            repo.saveDays(rows).onFailure { android.util.Log.w("StepqHealth", "Couldn't save steps", it) }
+            repo.saveDays(changed)
+                .onSuccess { uploads.saved(changed) }
+                .onFailure { android.util.Log.w("StepqHealth", "Couldn't save steps", it) }
         }
     }
 
@@ -264,6 +309,12 @@ class HomeViewModel(
         const val KEY_BACKFILLED = "backfilled_day"
         const val BACKFILL_DAYS = 35
         const val UPLOAD_EVERY_MS = 60_000L
+
+        /** A resume this soon after the last server load only reads the phone. */
+        const val SERVER_EVERY_MS = 120_000L
+
+        /** Days re-read from the server once the full history is loaded for the day. */
+        const val RECENT_DAYS = 7
     }
 }
 

@@ -919,6 +919,30 @@ select app.admin_set_price('streak_restore', 1000);
 reset role;
 
 -- Anonymous (no sign-in) gets nothing at all.
+-- Photo posts: only through app.create_photo_post(), only a photo in my own folder, and the
+-- photo is seen by whoever can see the post.
+reset role;
+update app.plan_features set free_value = null, pro_value = null where key = 'community_posts';
+update app.plan_features set free_value = 0, pro_value = 0 where key = 'post_approval';
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000d1'), ('00000000-0000-0000-0000-0000000000d2') on conflict do nothing;
+insert into app.profiles (id, username, display_name, birthdate)
+values ('00000000-0000-0000-0000-0000000000d1', 'photo.one', 'Photo One', '1995-01-01'),
+       ('00000000-0000-0000-0000-0000000000d2', 'photo.two', 'Photo Two', '1995-01-01')
+on conflict do nothing;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select set_config('test.photo', app.create_photo_post('', '00000000-0000-0000-0000-0000000000d1/post-1765300000000.jpg', current_date)::text, false);
+select pg_temp.expect((select kind from app.posts where id = current_setting('test.photo')::uuid) = 'achievement', 'photo post: shares today''s steps');
+select pg_temp.expect((select image_path from app.post_photos(array[current_setting('test.photo')::uuid])) = '00000000-0000-0000-0000-0000000000d1/post-1765300000000.jpg', 'photo post: author sees the photo');
+select pg_temp.expect_error($$select app.create_photo_post('', '00000000-0000-0000-0000-0000000000d2/post-1.jpg', current_date)$$, 'photo post: someone else''s photo');
+select pg_temp.expect_error($$select app.create_photo_post('', '00000000-0000-0000-0000-0000000000d1/../x.jpg', current_date)$$, 'photo post: odd path');
+select pg_temp.expect_error($$select app.create_photo_post('', '00000000-0000-0000-0000-0000000000d1/post-1.jpg', null)$$, 'photo post: without today''s steps');
+select pg_temp.expect_error($$update app.posts set image_path = '00000000-0000-0000-0000-0000000000d1/post-2.jpg' where id = current_setting('test.photo')::uuid$$, 'photo post: changing the photo directly');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.expect(app.post_photo_visible('00000000-0000-0000-0000-0000000000d1/post-1765300000000.jpg'), 'photo post: others see the photo of a post they can see');
+select pg_temp.expect(not app.post_photo_visible('00000000-0000-0000-0000-0000000000d1/other.jpg'), 'photo post: a file not on any post stays private');
+reset role;
+
 select set_config('request.jwt.claims', '', false);
 set role anon;
 select pg_temp.expect_error('select * from app.profiles', 'anon reading profiles');
@@ -933,6 +957,7 @@ select pg_temp.expect_error($$select * from app.stepq_scores(array[]::uuid[])$$,
 select pg_temp.expect_error($$select * from app.community_feed()$$, 'anon reading the community');
 select pg_temp.expect_error($$select * from app.posts$$, 'anon reading posts');
 select pg_temp.expect_error($$select app.create_post('hi')$$, 'anon posting');
+select pg_temp.expect_error($$select * from app.post_photos(array[]::uuid[])$$, 'anon reading post photos');
 select pg_temp.expect_error($$select app.export_my_data()$$, 'anon exporting data');
 select pg_temp.expect_error($$select app.record_consent('terms_privacy', 'x')$$, 'anon recording consent');
 select pg_temp.expect_error($$select * from app.user_blocks$$, 'anon reading blocks');

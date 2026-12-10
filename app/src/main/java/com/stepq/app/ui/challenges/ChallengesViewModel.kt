@@ -121,7 +121,7 @@ fun periodLabel(today: LocalDate, monthly: Boolean): String {
     val start = if (monthly) today.withDayOfMonth(1) else ChallengesRepository.weekStart(today.kx).java
     val end = if (monthly) today.withDayOfMonth(today.lengthOfMonth()) else start.plusDays(6)
     val f = DateTimeFormatter.ofPattern(if (monthly) "d MMM" else "EEE d MMM", Locale.ENGLISH)
-    return "${start.format(f)} – ${end.format(f)} · ranked by total steps"
+    return "${start.format(f)} – ${end.format(f)}"
 }
 
 /** "Fri 24 Oct" in India time. */
@@ -159,7 +159,7 @@ fun countryName(code: String?): String? =
 /** Under the period card: "Everyone in India · 340 walkers". */
 fun rankingScope(country: String?, count: Int): String {
     val where = countryName(country)?.let { "Everyone in $it" } ?: "Everyone in your country"
-    return "$where · ${com.stepq.app.ui.onboarding.formatSteps(count)} ${if (count == 1) "walker" else "walkers"}"
+    return "$where, ${com.stepq.app.ui.onboarding.formatSteps(count)} ${if (count == 1) "walker" else "walkers"}"
 }
 
 /** A tab reloads on return only after this long (pull to refresh always reloads). */

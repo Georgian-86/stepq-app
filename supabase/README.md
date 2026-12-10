@@ -115,3 +115,24 @@ sets the secrets and deploys both functions) and prints the webhook URL and secr
 
 Going live later: repeat steps 1, 2, 4 and 5 in Live mode (live key, live plans, live webhook) and
 update the secrets. Payments made with test keys are marked `live = false`.
+
+## Ready for thousands of members (`20261210000000_rls_scale.sql`)
+
+Run it once in the SQL editor. It changes no data and no rules: every policy in the `app` schema
+keeps its meaning, but `auth.uid()` in it becomes `(select auth.uid())`, so Postgres works out who
+is asking once per query instead of once per row (Supabase's Performance Advisor flags this as
+"Auth RLS Initialization Plan"). Safe to re-run.
+
+How the app keeps its load on Supabase small:
+
+- **No database connections from phones.** The app talks to the Data API (PostgREST) over HTTPS,
+  which shares one pool of Postgres connections sized for the project's compute. Thousands of
+  phones never use up connection slots. The website uses the transaction pooler (port 6543) with
+  at most 3 connections per server instance.
+- **Home** shows the last screen kept on the phone at once, sends its reads in parallel, reads the
+  400-day history once a day and only the last week after that, and reloads at most every two
+  minutes when the app is reopened (pull to refresh always reloads).
+- **Steps** are uploaded only for days whose numbers changed, at most once a minute while Home is
+  open.
+- **In the background** the phone reads its step counter every 15 minutes without the network,
+  and checks for water reminders, step shares and friend requests every 30 minutes.

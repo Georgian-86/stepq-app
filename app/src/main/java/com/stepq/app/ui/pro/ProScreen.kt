@@ -128,22 +128,32 @@ private fun ProMember(plan: MyPlan, profile: Profile?, wallet: com.stepq.app.dat
     }
 
     NightCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("MEMBERSHIP", style = StepqType.Label, color = ProColors.GoldOnNight, modifier = Modifier.weight(1f))
-                ProBadge()
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PersonAvatar(profile?.avatar ?: com.stepq.app.data.AvatarConfig(), 64.dp, profile?.id ?: Pro.myId())
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(profile?.displayName ?: "You", style = StepqType.Title, color = StepqColors.White)
+                    com.stepq.app.ui.components.NameWithCrown(profile?.displayName ?: "You", StepqType.Title, StepqColors.White)
                     Text(memberSince(plan.proSince), style = StepqType.Small, color = ProColors.OnNightMuted)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(ProColors.Gold3, ProColors.Gold1, ProColors.Gold3))))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Themes", "Photo", "BFF", "${plan.limit(MyPlan.F.STREAK_RESTORES) ?: "∞"} restores").forEach {
-                    Text(it, style = StepqType.SmallStrong, color = ProColors.Gold1, modifier = Modifier.clip(CircleShape).background(StepqColors.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 4.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(ProColors.Gold3.copy(alpha = 0.5f)))
+            // What Pro includes, as equal cells on one line.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val restores = plan.limit(MyPlan.F.STREAK_RESTORES)?.let { "$it restores" } ?: "Restores"
+                listOf("Themes", "Photo", "BFF", restores).forEach {
+                    Text(
+                        it,
+                        style = StepqType.SmallStrong,
+                        color = ProColors.Gold1,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier
+                            .weight(if (it == restores) 1.5f else 1f)
+                            .clip(CircleShape)
+                            .background(StepqColors.White.copy(alpha = 0.1f))
+                            .padding(vertical = 6.dp),
+                    )
                 }
             }
         }
@@ -164,12 +174,12 @@ private fun ProMember(plan: MyPlan, profile: Profile?, wallet: com.stepq.app.dat
             scope.launch { Pro.removePhoto().onSuccess { onMessage("Back to your avatar.") } }
         }
     }
-    Line("BFF", if (plan.bffId != null) "Pinned · change in Friends" else "Pin one in Friends › Streaks") {}
+    Line("BFF", if (plan.bffId != null) "Pinned" else "Pin one in Streaks") {}
     Line(
         "Host QRuns",
         when {
-            plan.canPostQRun -> "1 free a month ✓"
-            plan.qrunHostRequestedAt != null -> "Asked · StepQ will reply"
+            plan.canPostQRun -> "1 free a month"
+            plan.qrunHostRequestedAt != null -> "Requested"
             else -> "Ask StepQ"
         },
         valueColor = if (plan.canPostQRun) StepqColors.Deep else ProColors.GoldText,

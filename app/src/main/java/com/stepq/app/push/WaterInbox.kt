@@ -76,21 +76,28 @@ fun inboxMessage(reminders: List<InboxReminder>): Pair<String, String>? {
 
 /**
  * Water reminders from friends (A14). Until push is set up, the app checks for new ones about
- * every 15 minutes in the background (and when it opens) and shows them as a notification.
+ * every 30 minutes in the background (and when it opens) and shows them as a notification.
  */
 object WaterInbox {
     private const val WORK = "water-inbox"
+
+    /**
+     * Each check is three small requests to Supabase. Every 30 minutes instead of 15 halves
+     * that background traffic (about 140 requests a day per phone instead of 290); pushes,
+     * where Firebase is set up, still arrive at once.
+     */
+    private const val CHECK_EVERY_MINUTES = 30L
     private const val PREFS = "stepq"
     private const val SEEN = "water_inbox_seen"
     private const val SHARES_SEEN = "share_inbox_seen"
     private const val REQUESTS_SEEN = "friend_requests_seen"
 
     fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<WaterInboxWorker>(15, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<WaterInboxWorker>(CHECK_EVERY_MINUTES, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         runCatching {
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 

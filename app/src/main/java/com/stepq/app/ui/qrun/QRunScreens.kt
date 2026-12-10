@@ -152,7 +152,7 @@ fun QRunList(
                         ) {
                             Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("My plans · $mine", style = StepqType.SmallStrong, color = StepqColors.Ink)
+                            Text("My plans ($mine)", style = StepqType.SmallStrong, color = StepqColors.Ink)
                         }
                     }
                 }
@@ -326,7 +326,7 @@ private fun QRunCard(run: QRun, km: Double?, hosting: Boolean, now: Instant, zon
             Text(run.title, style = StepqType.Subheading, color = StepqColors.Ink, modifier = Modifier.weight(1f))
             val paid = run.priceInr > 0
             Text(
-                if (paid) "${priceLabel(run.priceInr)} · StepQ event" else "Free",
+                if (paid) "${priceLabel(run.priceInr)}, StepQ event" else "Free",
                 style = StepqType.SmallStrong,
                 color = if (paid) StepqColors.Ink else StepqColors.Deep,
                 modifier = Modifier
@@ -711,7 +711,7 @@ fun QRunPlanner(
                     androidx.compose.foundation.Image(painterResource(R.drawable.piko_cheer), contentDescription = null, modifier = Modifier.size(34.dp))
                 }
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text("StepQ · now", style = StepqType.Small, color = StepqColors.Muted)
+                    Text("StepQ, now", style = StepqType.Small, color = StepqColors.Muted)
                     Text(joinedMessage(banner, zone, notificationsOn), style = StepqType.SmallStrong, color = StepqColors.Ink)
                 }
             }
@@ -781,7 +781,7 @@ private fun PlannerCard(
         Spacer(Modifier.height(6.dp))
         IconLine(
             Icons.Outlined.LocationOn,
-            "${shortPlace(run.placeName)} · Hosted by ${if (hosting) "you" else run.hostName.substringBefore(' ')}",
+            "${shortPlace(run.placeName)}, hosted by ${if (hosting) "you" else run.hostName.substringBefore(' ')}",
             StepqColors.Muted,
         )
         if (past) {

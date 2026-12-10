@@ -7,20 +7,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,7 +42,7 @@ import com.stepq.app.ui.theme.StepqType
 private val dataTypes = listOf("Steps", "Distance", "Calories burned")
 
 /**
- * A10 Let Piko count your steps. Uses the phone's own step counter (only the "Physical
+ * A10 Count your steps (was "Let Piko count your steps"). Uses the phone's own step counter (only the "Physical
  * activity" permission, no extra app). Health Connect stays available as an option for people
  * who also want watch and other app data.
  */
@@ -108,20 +103,14 @@ fun ConnectStepsScreen(onBack: (() -> Unit)?, fromSettings: Boolean = false, onD
     OnboardingFrame(
         // From Profile › Connected apps it's a settings page, not a sign-up step.
         step = if (fromSettings) null else 6,
-        title = "Let Piko count your steps",
-        subtitle = "Your phone already counts your steps. Piko reads that count, so there's nothing else to install.",
+        title = "Count your steps",
+        subtitle = "Piko reads the step count your phone already keeps. Nothing else to install.",
         onBack = onBack,
-        centered = true,
-        header = {
-            Box(Modifier.size(72.dp).clip(CircleShape).background(StepqColors.Mint), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.MonitorHeart, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(32.dp))
-            }
-            Spacer(Modifier.height(16.dp))
-        },
+        // ✕ leaves without connecting: "Cancel" in settings, "Not now" during sign-up.
+        onClose = onDone,
         bottom = {
             StepqButton("Allow step counting", ::connect)
             if (phone.isAvailable) StepqTextLink("Use Health Connect instead", ::connectHealth)
-            StepqTextLink(if (fromSettings) "Cancel" else "Not now", onDone)
         },
     ) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(StepqDimens.RadiusM)).background(StepqColors.Mint).padding(horizontal = 16.dp)) {
@@ -133,17 +122,11 @@ fun ConnectStepsScreen(onBack: (() -> Unit)?, fromSettings: Boolean = false, onD
                 if (i < dataTypes.lastIndex) HorizontalDivider(color = StepqColors.Line)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Lock, contentDescription = null, tint = StepqColors.Muted, modifier = Modifier.size(16.dp))
             Text(
-                "We only read activity data. Your health data is never sold.",
+                "Only activity data is read, and it is never sold.",
                 style = StepqType.Small, color = StepqColors.Muted, modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        if (phone.isAvailable) {
-            Text(
-                "Wear a watch or use another fitness app? Choose Health Connect to bring those steps in too.",
-                style = StepqType.Small, color = StepqColors.Muted, modifier = Modifier.padding(top = 8.dp),
             )
         }
         note?.let { Text(it, style = StepqType.Small, color = StepqColors.TomatoText, modifier = Modifier.padding(top = 12.dp)) }

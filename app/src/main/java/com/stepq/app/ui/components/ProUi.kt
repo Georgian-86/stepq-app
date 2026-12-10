@@ -1,5 +1,6 @@
 package com.stepq.app.ui.components
 
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -285,7 +286,7 @@ fun ProTag(modifier: Modifier = Modifier) = ProBadge(modifier, small = true)
 
 /** A gold-trimmed champagne row that opens the Pro page. */
 @Composable
-fun ProRow(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ProRow(title: String, subtitle: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
@@ -293,16 +294,39 @@ fun ProRow(title: String, subtitle: String, onClick: () -> Unit, modifier: Modif
             .background(ProColors.champagne)
             .border(1.dp, ProColors.Gold2.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Sparkle(22.dp)
+        ProBadge(small = true)
         Column(Modifier.weight(1f)) {
-            Text(title, style = StepqType.BodyStrong, color = StepqColors.Ink)
-            Text(subtitle, style = StepqType.Small, color = ProColors.GoldText)
+            Text(title, style = StepqType.BodyStrong, color = StepqColors.Ink, maxLines = 1)
+            subtitle?.let { Text(it, style = StepqType.Small, color = ProColors.GoldText, maxLines = 1) }
         }
-        Text("›", style = StepqType.Heading, color = ProColors.Gold3)
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = ProColors.Gold3,
+        )
+    }
+}
+
+/** A Pro member's name with the crown right beside it, as everywhere a Pro name is the title. */
+@Composable
+fun NameWithCrown(name: String, style: androidx.compose.ui.text.TextStyle, color: Color, modifier: Modifier = Modifier, pro: Boolean = true) {
+    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            name,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (pro) {
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            ProBadge()
+        }
     }
 }
 

@@ -188,15 +188,16 @@ private fun HomeSkeleton() {
 
 @Composable
 private fun Header(state: HomeUiState) {
-    Row(verticalAlignment = Alignment.Bottom) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(state.dateLabel, style = StepqType.Small, color = StepqColors.Muted)
             Text(
-                if (state.mood == PikoMood.Nudge) "${state.greeting}, ${state.firstName}" else "Goal reached, ${state.firstName}!",
+                if (state.mood == PikoMood.Nudge) "${state.greeting}, ${state.firstName}" else "Goal reached, ${state.firstName}",
                 style = StepqType.Heading, color = StepqColors.Ink,
             )
         }
         // No overall streak here: streaks are per friend, shown next to each friend below.
+        // The camera and the score are the same height and shape, so they read as a pair.
         SelfieButton()
         Spacer(Modifier.width(8.dp))
         ScoreBadge(state.score)
@@ -254,46 +255,41 @@ private fun Ring(state: HomeUiState) {
 @Composable
 private fun ShareCard(state: HomeUiState, onOpen: () -> Unit, onAddFriends: () -> Unit, onOpenStreaks: () -> Unit = {}) {
     val noFriends = state.shareTo.isEmpty()
+    val ending = remember(state.shareTo, state.streaks, state.sharedTodayWith) {
+        streakGroups(state.shareTo, state.streaks, state.sharedTodayWith).endingTonight.size
+    }
+    // One line, always: what's due today and its one action. Tap the line for all streaks.
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(StepqDimens.RadiusM))
-            .background(if (state.sharedToday) StepqColors.LeafSoft else StepqColors.MangoSoft)
+            .background(if (ending > 0) StepqColors.MangoSoft else StepqColors.Mint)
             .clickable(enabled = !noFriends, onClickLabel = "See your streaks", onClick = onOpenStreaks)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(com.stepq.app.ui.components.StreakRunner, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(24.dp))
-        Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
-            Text(
-                when {
-                    state.sharedToday -> "Shared your steps today"
-                    state.streaks.isNotEmpty() -> "Share today to keep your streaks going"
-                    else -> "Start a streak with a friend"
-                },
-                style = StepqType.BodyStrong,
-                color = StepqColors.Ink,
-            )
-            Text(
-                when {
-                    noFriends -> "Add a friend, then share your steps with them every day."
-                    state.sharedToday -> "Each friend you share with keeps your streak with them going."
-                    else -> "Every friend you share with daily has their own streak."
-                },
-                style = StepqType.Small,
-                color = StepqColors.Muted,
-            )
-            if (!noFriends) {
-                Text("See your streaks ›", style = StepqType.SmallStrong, color = StepqColors.Deep, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
+        Icon(com.stepq.app.ui.components.StreakRunner, contentDescription = null, tint = StepqColors.Ink, modifier = Modifier.size(20.dp))
+        Text(
+            when {
+                noFriends -> "Start a streak with a friend"
+                ending == 1 -> "1 streak ends tonight"
+                ending > 1 -> "$ending streaks end tonight"
+                state.sharedToday -> "Streaks kept for today"
+                else -> "Share today's steps"
+            },
+            style = StepqType.BodyStrong,
+            color = StepqColors.Ink,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp).weight(1f),
+        )
         com.stepq.app.ui.friends.SmallPill(
             when {
                 noFriends -> "Add friends"
-                state.sharedToday -> "Share again"
+                state.sharedToday && ending == 0 -> "Share again"
                 else -> "Share"
             },
-            filled = !state.sharedToday,
+            filled = !(state.sharedToday && ending == 0),
             enabled = !state.sharing,
             onClick = if (noFriends) onAddFriends else onOpen,
         )
@@ -358,9 +354,9 @@ internal fun ShareSheet(state: HomeUiState, preselected: Set<String>? = null, on
 private fun SelfieButton() {
     Box(
         Modifier
-            .size(34.dp)
+            .size(HeaderChipHeight)
             .clip(CircleShape)
-            .background(StepqColors.Mint)
+            .background(StepqColors.MangoSoft)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Step selfie") { com.stepq.app.ui.selfie.StepSelfie.show() }
             .semantics { contentDescription = "Take a step selfie" },
         contentAlignment = Alignment.Center,
@@ -369,20 +365,23 @@ private fun SelfieButton() {
     }
 }
 
+private val HeaderChipHeight = 36.dp
+
 /** The StepQ score in the top-right corner, with a shoe. */
 @Composable
 private fun ScoreBadge(score: Int) {
-    Row(
+    // The shoe and the number are each centred on the pill's middle line.
+    Box(
         Modifier
+            .height(HeaderChipHeight)
             .clip(CircleShape)
             .background(StepqColors.MangoSoft)
             .semantics(mergeDescendants = true) { contentDescription = "StepQ score $score" }
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        // Tilted 30° clockwise, toe down, with a small rock every few seconds. Rotated, the
-        // toe of the sole sits on the bottom edge of the icon, which lines up with the digits'
-        // baseline, so the shoe stands on the same line as the number.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Tilted 30° clockwise, toe down, with a small rock every few seconds.
         val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "shoe")
         val angle by sway.animateFloat(
             initialValue = 30f,
@@ -403,10 +402,21 @@ private fun ScoreBadge(score: Int) {
             painterResource(R.drawable.ic_shoe),
             contentDescription = null,
             tint = StepqColors.Deep,
-            modifier = Modifier.size(18.dp).alignBy { it.measuredHeight }.graphicsLayer { rotationZ = angle; translationY = 1.dp.toPx() },
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = angle },
         )
         Spacer(Modifier.width(5.dp))
-        Text(score.toString(), style = StepqType.SmallStrong, color = StepqColors.Ink, modifier = Modifier.alignByBaseline())
+        Text(
+            score.toString(),
+            style = StepqType.SmallStrong.copy(
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                    androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                    androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+                ),
+            ),
+            color = StepqColors.Ink,
+        )
+    }
     }
 }
 
@@ -455,7 +465,7 @@ private fun WeekPager(state: HomeUiState) {
         Column(Modifier.weight(1f)) {
             Text(weekLabel(state.today, page), style = StepqType.Subheading, color = StepqColors.Ink)
             Text(
-                "avg ${formatSteps(weekAverage(bars))} · goal hit $goalDays of ${bars.count { it != null }} days",
+                "Average ${formatSteps(weekAverage(bars))}, goal hit $goalDays of ${bars.count { it != null }} days",
                 style = StepqType.Small, color = StepqColors.Muted,
             )
         }

@@ -1,43 +1,98 @@
 package com.stepq.app.health
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Turns readings of the phone's step counter into steps per day.
  *
  * Android's step counter is a running total since the phone last booted, kept by the
- * phone's motion chip even while StepQ is closed. Each time StepQ reads it, the steps since
- * the previous reading are added to the day of the new reading.
+ * phone's motion chip even while StepQ is closed. Each reading adds the steps since the
+ * previous one. Readings come from Home while it's open and from [StepReadingWorker] about
+ * every 15 minutes in the background, so the gap between two readings is usually short.
+ *
+ * When a gap crosses midnight, its steps are shared between the days by how much of the gap
+ * fell on each. Before this, everything walked after the last reading of the evening landed
+ * on the next morning, so people saw thousands of steps they hadn't walked yet.
  *
  * @property lastValue the counter at the previous reading, or null before the first one.
  * @property bootTimeMs when the phone booted, at the previous reading.
+ * @property lastAtMs when the previous reading was taken (epoch ms), or null in ledgers
+ *   saved before this was kept.
+ * @property bootCount the phone's boot count at the previous reading, when Android gives one.
  * @property days steps per ISO day.
  */
 data class StepLedger(
     val lastValue: Long? = null,
     val bootTimeMs: Long = 0,
     val days: Map<String, Int> = emptyMap(),
+    val lastAtMs: Long? = null,
+    val bootCount: Int? = null,
 ) {
     /**
      * Adds a reading. [counter] is the sensor's total since boot, [bootTimeMs] is when this
-     * boot started (wall clock minus uptime). The first reading only sets the baseline, since
-     * the total may include steps from earlier days, unless [bootedToday].
+     * boot started (wall clock minus uptime), [nowMs] is now. [bootCount] is
+     * Settings.Global.BOOT_COUNT when known: the surest sign of a reboot. The first reading
+     * only sets the baseline, since the total may include steps from earlier days, unless
+     * [bootedToday].
      */
-    fun record(counter: Long, bootTimeMs: Long, today: LocalDate, bootedToday: Boolean = false): StepLedger {
+    fun record(
+        counter: Long,
+        bootTimeMs: Long,
+        nowMs: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        bootedToday: Boolean = false,
+        bootCount: Int? = null,
+    ): StepLedger {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         val previous = lastValue
-        val rebooted = previous != null &&
-            (counter < previous || kotlin.math.abs(bootTimeMs - this.bootTimeMs) > BOOT_TOLERANCE_MS)
-        val delta = when {
+        val rebooted = previous != null && (counter < previous || rebootedSince(bootTimeMs, bootCount))
+        val raw = when {
             // First reading: the total is all today's if the phone was switched on today.
             previous == null -> if (bootedToday) counter else 0L
             // After a reboot the counter starts again at 0, so everything it shows is new.
             rebooted -> counter
             else -> counter - previous
-        }.coerceIn(0L, MAX_STEPS_PER_READING)
-        val key = today.toString()
-        val updated = (days + (key to ((days[key] ?: 0) + delta.toInt())))
-            .filterKeys { it >= today.minusDays(KEEP_DAYS - 1).toString() }
-        return StepLedger(lastValue = counter, bootTimeMs = bootTimeMs, days = updated)
+        }
+        // Since when the new steps can have been walked: the previous reading, or the boot.
+        val from = when {
+            previous == null -> bootTimeMs
+            // A real reboot comes after the previous reading; a counter that reset without one
+            // can't have counted anything from before that reading either.
+            rebooted -> maxOf(bootTimeMs, lastAtMs ?: bootTimeMs)
+            else -> lastAtMs
+        }
+        val delta = raw.coerceIn(0L, plausibleMax(from, nowMs))
+        val added = if (from == null) mapOf(today to delta) else split(delta, from, nowMs, zone)
+        var updated = days + (today.toString() to (days[today.toString()] ?: 0))
+        for ((day, steps) in added) {
+            if (steps <= 0) continue
+            val key = day.toString()
+            updated = updated + (key to ((updated[key] ?: 0) + steps.toInt()))
+        }
+        val keepFrom = today.minusDays(KEEP_DAYS - 1).toString()
+        return StepLedger(
+            lastValue = counter,
+            bootTimeMs = bootTimeMs,
+            days = updated.filterKeys { it >= keepFrom },
+            lastAtMs = nowMs,
+            bootCount = bootCount ?: this.bootCount,
+        )
+    }
+
+    /**
+     * Whether the phone restarted since the previous reading. The boot count says so for sure.
+     * Without it, the boot time is compared with the previous reading, not with the previous
+     * boot time: the clock being corrected by a minute or two (common on the metro, when the
+     * network sets the time) moves the computed boot time too, and used to count as a reboot,
+     * adding every step since the phone was switched on.
+     */
+    private fun rebootedSince(bootTimeMs: Long, bootCount: Int?): Boolean {
+        val before = this.bootCount
+        if (bootCount != null && before != null) return bootCount != before
+        val last = lastAtMs ?: return kotlin.math.abs(bootTimeMs - this.bootTimeMs) > BOOT_TOLERANCE_MS
+        return bootTimeMs > last + BOOT_TOLERANCE_MS
     }
 
     companion object {
@@ -45,5 +100,47 @@ data class StepLedger(
         const val BOOT_TOLERANCE_MS = 60_000L
         const val MAX_STEPS_PER_READING = 200_000L
         const val KEEP_DAYS = 14L
+
+        /** Faster than anyone keeps up for long (a sprint is ~200 a minute). */
+        const val MAX_STEPS_PER_MINUTE = 300L
+
+        /** Lets a short gap through whatever its length: the sensor can report late, in batches. */
+        const val MIN_ALLOWANCE = 5_000L
+
+        /** The most steps that can honestly have been walked between [fromMs] and [toMs]. */
+        fun plausibleMax(fromMs: Long?, toMs: Long): Long {
+            if (fromMs == null || toMs <= fromMs) return MAX_STEPS_PER_READING
+            val minutes = (toMs - fromMs) / 60_000L
+            return (MIN_ALLOWANCE + minutes * MAX_STEPS_PER_MINUTE).coerceAtMost(MAX_STEPS_PER_READING)
+        }
+
+        /**
+         * Shares [steps] walked between [fromMs] and [toMs] between the days that gap covers,
+         * by how long it lasted on each. Whole steps; the total is exactly [steps].
+         */
+        fun split(steps: Long, fromMs: Long, toMs: Long, zone: ZoneId): Map<LocalDate, Long> {
+            val end = Instant.ofEpochMilli(toMs).atZone(zone)
+            if (toMs <= fromMs) return mapOf(end.toLocalDate() to steps)
+            val start = Instant.ofEpochMilli(fromMs).atZone(zone)
+            if (start.toLocalDate() == end.toLocalDate() || steps == 0L) return mapOf(end.toLocalDate() to steps)
+            val total = (toMs - fromMs).toDouble()
+            val shares = linkedMapOf<LocalDate, Double>()
+            var day = start.toLocalDate()
+            while (!day.isAfter(end.toLocalDate())) {
+                val a = maxOf(day.atStartOfDay(zone).toInstant().toEpochMilli(), fromMs)
+                val b = minOf(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), toMs)
+                if (b > a) shares[day] = steps * (b - a) / total
+                day = day.plusDays(1)
+            }
+            // Round down, then hand the leftover steps to the days with the biggest remainders.
+            val whole = shares.mapValues { kotlin.math.floor(it.value).toLong() }.toMutableMap()
+            var left = steps - whole.values.sum()
+            for ((d, _) in shares.entries.sortedByDescending { it.value - kotlin.math.floor(it.value) }) {
+                if (left <= 0) break
+                whole[d] = whole.getValue(d) + 1
+                left--
+            }
+            return whole
+        }
     }
 }

@@ -23,8 +23,8 @@ class ChallengesLogicTest {
         val thu = LocalDate.of(2026, 11, 12)
         assertEquals(LocalDate.of(2026, 11, 9), ChallengesRepository.weekStart(kotlinx.datetime.LocalDate(2026, 11, 12)).java)
         assertEquals(Instant.parse("2026-11-15T18:30:00Z"), periodEnd(thu, monthly = false))
-        assertEquals("Mon 9 Nov – Sun 15 Nov · ranked by total steps", periodLabel(thu, monthly = false))
-        assertEquals("1 Nov – 30 Nov · ranked by total steps", periodLabel(thu, monthly = true))
+        assertEquals("Mon 9 Nov – Sun 15 Nov", periodLabel(thu, monthly = false))
+        assertEquals("1 Nov – 30 Nov", periodLabel(thu, monthly = true))
     }
 
     @Test fun progressCountsFromTheDayYouJoin() {
@@ -49,7 +49,7 @@ class ChallengesLogicTest {
 
     @Test fun countryLabels() {
         assertEquals("India", com.stepq.app.ui.challenges.countryName("IN"))
-        assertEquals("Everyone in India · 1,240 walkers", com.stepq.app.ui.challenges.rankingScope("IN", 1240))
-        assertEquals("Everyone in your country · 1 walker", com.stepq.app.ui.challenges.rankingScope(null, 1))
+        assertEquals("Everyone in India, 1,240 walkers", com.stepq.app.ui.challenges.rankingScope("IN", 1240))
+        assertEquals("Everyone in your country, 1 walker", com.stepq.app.ui.challenges.rankingScope(null, 1))
     }
 }

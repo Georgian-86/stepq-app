@@ -29,12 +29,12 @@ fun HomeRoute(repo: HomeRepository, onSeeAllFriends: () -> Unit, onOpenStreaks: 
     if (connecting) {
         ConnectStepsScreen(onBack = { connecting = false }) {
             connecting = false
-            vm.refresh()
+            vm.refresh(force = true)
         }
     } else {
         HomeScreen(
             state,
-            onRefresh = vm::refresh,
+            onRefresh = { vm.refresh(force = true) },
             onConnectSteps = { connecting = true },
             onSeeAllFriends = onSeeAllFriends,
             onShare = vm::share,

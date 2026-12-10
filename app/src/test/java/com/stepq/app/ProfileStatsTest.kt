@@ -23,8 +23,8 @@ class ProfileStatsTest {
     }
 
     @Test fun shareToasts() {
-        assertEquals("Shared 6,240 steps with Arjun. Streak started!", com.stepq.app.ui.home.shareToast(listOf("Arjun"), 6240, 1, firstToday = true))
-        assertEquals("Shared 6,240 steps with Arjun. 4-day streak!", com.stepq.app.ui.home.shareToast(listOf("Arjun"), 6240, 4, firstToday = true))
+        assertEquals("Shared 6,240 steps with Arjun. Streak started.", com.stepq.app.ui.home.shareToast(listOf("Arjun"), 6240, 1, firstToday = true))
+        assertEquals("Shared 6,240 steps with Arjun. 4-day streak.", com.stepq.app.ui.home.shareToast(listOf("Arjun"), 6240, 4, firstToday = true))
         // Streaks are per friend: sharing with several names no single streak.
         assertEquals("Shared 6,240 steps with Arjun and Meera.", com.stepq.app.ui.home.shareToast(listOf("Arjun", "Meera"), 6240, 4, firstToday = true))
         assertEquals("Shared 100 steps with Arjun and 2 friends.", com.stepq.app.ui.home.shareToast(listOf("Arjun", "Meera", "Kabir"), 100, 4, firstToday = false))

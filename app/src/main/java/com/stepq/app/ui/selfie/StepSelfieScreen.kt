@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.FlipCameraAndroid
 import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
@@ -138,6 +139,8 @@ fun StepSelfieScreen(onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var streakKept by remember { mutableStateOf(false) }
+    // A photo picked from the gallery can be shared to other apps, but not posted to Community.
+    var fromGallery by remember { mutableStateOf(false) }
     val capture = remember { mutableStateOf<ImageCapture?>(null) }
     val shutterFlash = remember { Animatable(0f) }
 
@@ -157,13 +160,19 @@ fun StepSelfieScreen(onClose: () -> Unit) {
             busy = true
             photo = withContext(Dispatchers.IO) { runCatching { decode(context, uri) }.getOrNull() }
             busy = false
-            if (photo != null) reviewing = true else message = "Couldn't open that photo."
+            if (photo != null) {
+                fromGallery = true
+                reviewing = true
+            } else {
+                message = "Couldn't open that photo."
+            }
         }
     }
 
     fun retake() {
         reviewing = false
         photo = null
+        fromGallery = false
     }
     BackHandler { if (reviewing) retake() else onClose() }
 
@@ -233,8 +242,13 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                 StickerChips(sticker) { target -> scope.launch { pager.animateScrollToPage(target.ordinal) } }
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(Icons.Outlined.PhotoLibrary, "Pick a photo", big = true) {
-                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    if (StepSelfie.forCommunity) {
+                        // Community posts are taken here and now: no gallery.
+                        Spacer(Modifier.size(52.dp))
+                    } else {
+                        RoundButton(Icons.Outlined.PhotoLibrary, "Pick a photo", big = true) {
+                            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
                     }
                     Spacer(Modifier.weight(1f))
                     Shutter(busy) {
@@ -276,7 +290,31 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                     )
                 }
             } else {
-                ShareTargets(busy) { target ->
+                val poster = StepSelfie.poster
+                val canPost = poster != null && !fromGallery && StepSelfie.friend == null
+                ShareTargets(
+                    busy,
+                    onCommunity = if (!canPost) null else ({
+                        busy = true
+                        scope.launch {
+                            val jpeg = runCatching { jpegBytes(layer.toImageBitmap()) }.getOrNull()
+                            val result = jpeg?.let { poster!!(it) } ?: Result.failure(IllegalStateException())
+                            busy = false
+                            result
+                                .onSuccess {
+                                    StepSelfie.posted()
+                                    message = "Posted to Community"
+                                    kotlinx.coroutines.delay(900)
+                                    onClose()
+                                }
+                                .onFailure { e ->
+                                    // Out of posts this month: close the camera so the Pro sheet shows.
+                                    if (com.stepq.app.ui.components.ProSheets.showFor(e)) onClose()
+                                    else message = com.stepq.app.ui.community.postErrorMessage(e)
+                                }
+                        }
+                    }),
+                ) { target ->
                     busy = true
                     scope.launch {
                         val file = runCatching { export(context, layer.toImageBitmap()) }.getOrNull()
@@ -404,13 +442,27 @@ private enum class ShareApp(val label: String, val pkg: String?) {
 
 /** After the photo: share to the big apps, any other app, or save. null means save. */
 @Composable
-private fun ShareTargets(busy: Boolean, onTarget: (ShareApp?) -> Unit) {
+private fun ShareTargets(busy: Boolean, onCommunity: (() -> Unit)? = null, onTarget: (ShareApp?) -> Unit) {
     val context = LocalContext.current
     val installed = remember {
         ShareApp.entries.filter { it.pkg == null || isInstalled(context, it.pkg) }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            if (onCommunity != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(StepqColors.Leaf)
+                            .clickable(enabled = !busy, role = Role.Button, onClickLabel = "Post to Community", onClick = onCommunity),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Outlined.Forum, contentDescription = null, tint = StepqColors.Ink) }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Community", style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 12.sp, color = Color.White))
+                }
+            }
             installed.forEach { app ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
@@ -494,6 +546,18 @@ private fun decode(context: Context, uri: Uri): ImageBitmap {
     return bmp.asImageBitmap()
 }
 
+/** The finished picture as a JPEG for a Community post, at most 1440 px wide. */
+private suspend fun jpegBytes(image: ImageBitmap): ByteArray = withContext(Dispatchers.Default) {
+    var bitmap = image.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+    if (bitmap.width > 1440) {
+        bitmap = Bitmap.createScaledBitmap(bitmap, 1440, (bitmap.height * 1440f / bitmap.width).toInt(), true)
+    }
+    java.io.ByteArrayOutputStream().use { out ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        out.toByteArray()
+    }
+}
+
 /** Writes the finished picture to the shared cache folder (see res/xml/shared_files.xml). */
 private suspend fun export(context: Context, image: ImageBitmap): File = withContext(Dispatchers.IO) {
     val dir = File(context.cacheDir, "selfies").apply { mkdirs() }
@@ -510,7 +574,7 @@ private fun share(context: Context, file: File, app: ShareApp) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "image/jpeg"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, "Walking with StepQ 👟 stepq.in")
+        putExtra(Intent.EXTRA_TEXT, "Walking with StepQ. stepq.in")
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         app.pkg?.let { setPackage(it) }

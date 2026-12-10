@@ -3,6 +3,7 @@ package com.stepq.app.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -74,7 +75,13 @@ fun Modifier.pullEnd(by: Dp): Modifier {
  * same line. Without [onBack] the title sits alone on that line, at the same height.
  */
 @Composable
-fun PageHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, chevron: Boolean = true) {
+fun PageHeader(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    chevron: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     androidx.compose.foundation.layout.Row(
         modifier.fillMaxWidth().heightIn(min = 56.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -89,5 +96,14 @@ fun PageHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifi
             color = StepqColors.Ink,
             modifier = androidx.compose.ui.Modifier.weight(1f).semantics { heading() },
         )
+        trailing?.invoke()
+    }
+}
+
+/** The close (✕) button at the top right of a page, its glyph lined up with the right margin. */
+@Composable
+fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier, tint: Color = StepqColors.Ink) {
+    IconButton(onClick = onClose, modifier = modifier.pullEnd(12.dp)) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.Close, contentDescription = "Close", tint = tint)
     }
 }

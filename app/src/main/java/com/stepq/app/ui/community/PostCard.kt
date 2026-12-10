@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -134,7 +137,7 @@ fun PostRow(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         com.stepq.app.ui.components.ProBadgeFor(post.authorId, Modifier.padding(start = 4.dp))
-                        Text(" · ${timeAgo(post.createdAt)}", style = StepqType.Small, color = StepqColors.Muted, maxLines = 1)
+                        Text(timeAgo(post.createdAt), style = StepqType.Small, color = StepqColors.Muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                     }
                     Box(
                         Modifier
@@ -148,7 +151,7 @@ fun PostRow(
                 }
                 if (post.pending) {
                     Text(
-                        "Waiting for approval · only you can see it",
+                        "Waiting for approval. Only you can see it.",
                         style = StepqType.SmallStrong,
                         color = com.stepq.app.ui.theme.ProColors.GoldText,
                         modifier = Modifier
@@ -184,7 +187,12 @@ fun PostRow(
                             Spacer(Modifier.height(2.dp))
                             Text(post.body, style = StepqType.Body, color = StepqColors.Ink)
                         }
-                        if (post.isAchievement && post.steps != null) {
+                        val photo = post.imagePath
+                        if (photo != null) {
+                            // A StepQ camera picture already carries the steps on its sticker.
+                            Spacer(Modifier.height(10.dp))
+                            PostPhoto(photo, Modifier.padding(end = 8.dp))
+                        } else if (post.isAchievement && post.steps != null) {
                             Spacer(Modifier.height(10.dp))
                             AchievementCard(post.steps ?: 0, post.goal, Modifier.padding(end = 8.dp))
                         }
@@ -375,7 +383,7 @@ fun AchievementCard(steps: Int, goal: Int?, modifier: Modifier = Modifier) {
         }
         if (reached) {
             Text(
-                "Goal hit 🎉",
+                "Goal hit",
                 style = StepqType.Label,
                 color = StepqColors.Ink,
                 modifier = Modifier
@@ -394,4 +402,44 @@ private val AVATAR = 40.dp
 @Composable
 fun PostDivider() {
     Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(1.dp).background(StepqColors.Line))
+}
+
+/** Loads and keeps post photos (set once at start-up; reads go through the bucket's RLS). */
+object PostPhotos {
+    var loader: (suspend (path: String) -> ByteArray)? = null
+    private val cache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(24)
+
+    suspend fun get(path: String): androidx.compose.ui.graphics.ImageBitmap? {
+        cache.get(path)?.let { return it }
+        val load = loader ?: return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val bytes = load(path)
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+            }.getOrNull()?.also { cache.put(path, it) }
+        }
+    }
+}
+
+/** A photo made with the StepQ camera, in the post, 4:5 with rounded corners. */
+@Composable
+private fun PostPhoto(path: String, modifier: Modifier = Modifier) {
+    val image by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) { value = PostPhotos.get(path) }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .aspectRatio(4f / 5f)
+            .clip(RoundedCornerShape(StepqDimens.RadiusM))
+            .background(StepqColors.Mint),
+    ) {
+        image?.let {
+            androidx.compose.foundation.Image(
+                it,
+                contentDescription = "Step selfie",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
