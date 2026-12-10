@@ -48,8 +48,14 @@ class StepqApplication : Application() {
         com.stepq.app.data.Telemetry.watch(appScope)
         auth = AuthRepository(
             Supabase.client,
-            beforeLogOut = { PushTokens.unregister() },
+            beforeLogOut = {
+                PushTokens.unregister()
+                com.stepq.app.health.PhoneStepCounter(this).activeUser = null
+                com.stepq.app.ui.home.HomeCache.clear(this)
+            },
             beforeDelete = {
+                com.stepq.app.health.PhoneStepCounter(this).activeUser = null
+                com.stepq.app.ui.home.HomeCache.clear(this)
                 // Stop any Pro subscription first, so a deleted account is never charged again.
                 com.stepq.app.data.Payments.cancelForAccountDeletion()
                 com.stepq.app.data.Pro.deleteAllMyPhotos()
@@ -66,6 +72,7 @@ class StepqApplication : Application() {
         community = com.stepq.app.data.CommunityRepository(Supabase.client, profiles)
         createNotificationChannel()
         com.stepq.app.push.WaterInbox.schedule(this)
+        com.stepq.app.health.StepReadingWorker.schedule(this)
         registerForPush()
         trackPlan()
     }

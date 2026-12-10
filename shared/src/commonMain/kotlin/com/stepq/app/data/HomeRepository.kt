@@ -4,6 +4,8 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import com.stepq.app.data.Dates.minusDays
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.datetime.LocalDate
 
 /** Everything A12 Home shows, read with the signed-in user's token (RLS applies). */
@@ -20,40 +22,56 @@ data class HomeData(
 
 class HomeRepository(private val client: SupabaseClient?, private val profiles: ProfileRepository) {
 
-    suspend fun load(today: LocalDate): Result<HomeData?> = runCatching {
+    /**
+     * Everything Home shows. The reads that don't depend on each other go out together, so
+     * Home waits for about three round trips instead of seven.
+     *
+     * [historyDays] is how far back to read my own days. Home reads the full 400 once and
+     * then only the last week on later refreshes, merging it into what it already has: the
+     * older days don't change, and re-reading them on every resume was most of Home's traffic.
+     */
+    suspend fun load(today: LocalDate, historyDays: Int = HISTORY_DAYS): Result<HomeData?> = runCatching {
         val c = client ?: throw NotConfiguredException()
         val me = profiles.mine().getOrThrow() ?: return@runCatching null
         val db = c.postgrest
-
-        val myDays = db["daily_steps"].select {
-            filter {
-                eq("user_id", me.id)
-                gte("day", today.minusDays(400).toString())
+        coroutineScope {
+            val myDays = async {
+                db["daily_steps"].select {
+                    filter {
+                        eq("user_id", me.id)
+                        gte("day", today.minusDays(historyDays).toString())
+                    }
+                    order("day", Order.DESCENDING)
+                }.decodeList<DailySteps>()
             }
-            order("day", Order.DESCENDING)
-        }.decodeList<DailySteps>()
+            val streaks = async { StreakScore.friendStreaks(db, today) }
+            val score = async { StreakScore.scores(db, listOf(me.id))?.let { it[me.id] ?: 0 } }
+            val friendIds = db["friendships"].select {
+                filter { eq("status", "accepted") }
+            }.decodeList<Friendship>()
+                .map { if (it.requester == me.id) it.addressee else it.requester }
+                .distinct()
 
-        val friendIds = db["friendships"].select { filter { eq("status", "accepted") } }
-            .decodeList<Friendship>()
-            .map { if (it.requester == me.id) it.addressee else it.requester }
-            .distinct()
-
-        val friendsToday = if (friendIds.isEmpty()) emptyList() else {
-            val people = db["profiles"].select { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>()
-            val steps = db["daily_steps"].select {
-                filter {
-                    isIn("user_id", friendIds)
-                    eq("day", today.toString())
+            val friendsToday = if (friendIds.isEmpty()) emptyList() else {
+                val people = async { db["profiles"].select { filter { isIn("id", friendIds) } }.decodeList<PersonSummary>() }
+                val steps = async {
+                    db["daily_steps"].select {
+                        filter {
+                            isIn("user_id", friendIds)
+                            eq("day", today.toString())
+                        }
+                    }.decodeList<DailySteps>().associate { it.userId to it.steps }
                 }
-            }.decodeList<DailySteps>().associate { it.userId to it.steps }
-            people.map { it to (steps[it.id] ?: 0) }
+                val byId = steps.await()
+                people.await().map { it to (byId[it.id] ?: 0) }
+            }
+            HomeData(me, myDays.await(), friendsToday, streaks = streaks.await(), score = score.await())
         }
-        HomeData(
-            me, myDays, friendsToday,
-            streaks = StreakScore.friendStreaks(db, today),
-            score = StreakScore.scores(db, listOf(me.id))?.let { it[me.id] ?: 0 },
-        )
     }
+
+    /** My StepQ score alone (after saving steps), or null before the migration. */
+    suspend fun myScore(meId: String): Int? =
+        client?.postgrest?.let { db -> StreakScore.scores(db, listOf(meId))?.let { it[meId] ?: 0 } }
 
     /** Shares today's step count with friends; this keeps my streak with each of them going. */
     suspend fun shareSteps(friendIds: Collection<String>, steps: Int, day: LocalDate): Result<Pair<Int, Map<String, FriendStreak>?>> = runCatching {
@@ -92,5 +110,10 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
             }.decodeList<DailySteps>()
             if (updated.isEmpty()) table.insert(d)
         }
+    }
+
+    companion object {
+        /** How far back Home's week graph can page. */
+        const val HISTORY_DAYS = 400
     }
 }
