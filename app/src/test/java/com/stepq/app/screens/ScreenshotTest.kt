@@ -858,7 +858,7 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
             com.stepq.app.ui.components.PaySheet(
                 com.stepq.app.ui.components.PayRequest(com.stepq.app.data.Products.STREAK_RESTORE, "Bring back your streak with Asha", "You've used this month's free restores. Restore this one for ₹10; it's back the moment you pay.") {},
-                wallet, busy = false, error = null, onPay = {}, onDismiss = {},
+                wallet, busy = false, error = null, onPay = {}, onDismiss = {}, open = true,
             )
         }
     }
@@ -866,7 +866,16 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
             com.stepq.app.ui.components.PaySheet(
                 com.stepq.app.ui.components.PayRequest(com.stepq.app.data.Products.QRUN_HOSTING, "Host this QRun for ₹99", "Everyone hosts one QRun a month free, and you've used this month's. Pay ₹99 and your QRun goes up straight away.") {},
-                wallet, busy = false, error = null, onPay = {}, onDismiss = {},
+                wallet, busy = false, error = null, onPay = {}, onDismiss = {}, open = true,
+            )
+        }
+    }
+
+    @Test fun pay07RestorePaymentsClosed() = snap("PAY07-restore-payments-closed") {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            com.stepq.app.ui.components.PaySheet(
+                com.stepq.app.ui.components.PayRequest(com.stepq.app.data.Products.STREAK_RESTORE, "Bring back your streak with Asha", "") {},
+                wallet, busy = false, error = null, onPay = {}, onDismiss = {}, open = false,
             )
         }
     }

@@ -274,6 +274,7 @@ fun rememberProCheckout(onBought: () -> Unit): ProCheckout? {
     var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
     var error by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (Payments.wallet.value == null) Payments.refresh() }
+    if (!com.stepq.app.ui.components.paymentsOpen) return null
     val w = wallet ?: return null
     return ProCheckout(w.price(Products.PRO_MONTHLY), w.price(Products.PRO_YEARLY), busy, error) { product ->
         val activity = context.findActivity() ?: return@ProCheckout

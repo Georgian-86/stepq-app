@@ -45,6 +45,13 @@ data class PayRequest(
     val onPaid: () -> Unit,
 )
 
+/**
+ * Whether this build may take payment inside the app. Off in Play builds until Google Play
+ * Billing is in: then Pro checkout falls back to "ask for Pro" and the one-time sheets say
+ * payments open soon instead of offering a Pay button.
+ */
+val paymentsOpen: Boolean get() = com.stepq.app.BuildConfig.IN_APP_PAYMENTS
+
 /** One place any screen can offer a one-time purchase. MainShell shows the sheet. */
 object PaySheets {
     var showing by mutableStateOf<PayRequest?>(null)
@@ -115,7 +122,19 @@ fun PaySheetHost() {
 }
 
 @Composable
-fun PaySheet(request: PayRequest, wallet: Wallet, busy: Boolean, error: String?, onPay: () -> Unit, onDismiss: () -> Unit) {
+fun PaySheet(
+    request: PayRequest,
+    wallet: Wallet,
+    busy: Boolean,
+    error: String?,
+    onPay: () -> Unit,
+    onDismiss: () -> Unit,
+    open: Boolean = paymentsOpen,
+) {
+    if (!open) {
+        ClosedPaySheet(request, onDismiss)
+        return
+    }
     val price = wallet.price(request.product)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 20.dp),
@@ -142,5 +161,30 @@ fun PaySheet(request: PayRequest, wallet: Wallet, busy: Boolean, error: String?,
             textAlign = TextAlign.Center,
         )
         TextButton(onClick = onDismiss, enabled = !busy) { Text("Not now", style = StepqType.SmallStrong, color = StepqColors.Deep) }
+    }
+}
+
+/** This build doesn't take payment: say so plainly, with no price and no Pay button. */
+@Composable
+private fun ClosedPaySheet(request: PayRequest, onDismiss: () -> Unit) {
+    val what = if (request.product == Products.QRUN_HOSTING) "Another QRun this month" else "Another restore this month"
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(what, style = StepqType.Heading, color = StepqColors.Ink, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (request.product == Products.QRUN_HOSTING) {
+                "You've used this month's free QRun. Buying more in the app opens soon; your next free one comes with the new month."
+            } else {
+                "You've used this month's free restores. Buying more in the app opens soon; new free restores come with the new month."
+            },
+            style = StepqType.Body,
+            color = StepqColors.Muted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        StepqButton("OK", onDismiss)
     }
 }
