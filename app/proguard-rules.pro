@@ -32,3 +32,10 @@
 -keepclasseswithmembers class * {
     public void onPayment*(...);
 }
+
+# WorkManager (step readings, water inbox) opens its Room database by reflection on
+# WorkDatabase_Impl's no-arg constructor. R8 removed that constructor in the Play build, so
+# the app crashed before its first screen (NoSuchMethodException in InitializationProvider).
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
