@@ -11,7 +11,7 @@ The checklist for the first production release. Not legal advice.
 3. Actions → **Play release** → Run workflow. Download the `.aab` and `mapping.txt`.
 4. Play Console → create the app (`in.stepq.app`), turn on **Play App Signing**, upload the bundle to
    **Internal testing** first. Upload `mapping.txt` under App bundle explorer → Downloads.
-5. Add the **Play App Signing SHA-1** and the upload key's SHA-1 to the Google Cloud Android OAuth client
+5. Add the Play **deployment certificate** SHA-1 (not the Classical/Post-quantum buttons) and the upload key SHA-1 as Google Cloud Android OAuth clients
    (see GOOGLE_SIGN_IN.md), or Google sign-in fails in the Play build.
 
 ## 2. Supabase

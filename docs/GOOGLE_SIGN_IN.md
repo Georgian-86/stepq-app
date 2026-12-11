@@ -18,7 +18,24 @@ with it (`signInWith(IDToken)`, with a nonce). Three things must line up: a Goog
    - Package name: `in.stepq.app`
    - SHA-1: `C5:13:1B:F1:20:22:2E:F7:AE:E3:BB:C0:C7:F1:52:5F:69:11:4E:80`
      (the shared debug key in `app/keystore/debug.keystore`, used by every preview APK).
-   Later, add another Android client with the Play App Signing SHA-1 for release.
+   Later, add Android clients for the Play build (see "Play builds" below).
+
+## Play builds (Play App Signing, quantum-ready signing)
+
+Play re-signs the app, so the Play build needs its own Android client. StepQ uses
+**quantum-ready signing**: the Classical and Post-quantum SHA-1 buttons in Play Console are *not*
+the key that signs the app on today's phones. That's the **deployment** certificate, whose SHA-1
+isn't shown on the page:
+
+1. Play Console → Protected with Play → Play Store protection → **Manage Play app signing** →
+   **Download certificates**.
+2. `openssl x509 -inform der -in deployment_cert.der -noout -fingerprint -sha1`
+   (or `keytool -printcert -file deployment_cert.der`).
+3. Google Cloud → Clients → Create client → Android, package `in.stepq.app`, that SHA-1.
+
+Current deployment SHA-1: `F5:56:F4:08:98:BC:F3:CC:E6:F0:97:CA:AC:BE:57:D2:B5:84:6F:8C`.
+Register the Classical, Post-quantum and upload key SHA-1s too. Without the deployment one,
+the account picker opens and then drops back to the log-in screen.
 
 ## 2. Supabase (project koagkmedvsplbgmltehk)
 
