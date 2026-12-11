@@ -39,3 +39,7 @@
 -keep class * extends androidx.room.RoomDatabase {
     <init>();
 }
+
+# Google sign-in: Credential Manager hands the Google ID token across from Play services in
+# a Bundle that the googleid library rebuilds; keep it whole so R8 can't break that hand-off.
+-keep class com.google.android.libraries.identity.googleid.** { *; }
