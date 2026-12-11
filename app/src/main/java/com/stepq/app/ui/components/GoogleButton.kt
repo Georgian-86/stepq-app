@@ -13,7 +13,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.stepq.app.BuildConfig
 import com.stepq.app.data.AuthRepository
 import com.stepq.app.data.GoogleSignIn
 import com.stepq.app.data.GoogleSignInCancelled
@@ -42,13 +41,12 @@ fun GoogleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifi
             result.onFailure {
                 onError(
                     when (it) {
-                        // A real "back" press stays silent; debug builds show what Google said,
-                        // because a set-up mismatch also arrives as a cancellation.
-                        is GoogleSignInCancelled -> if (BuildConfig.DEBUG && it.detail != null) {
-                            "Google sign-in was cancelled.\n(${it.detail})"
-                        } else {
-                            null
-                        }
+                        // A real "back" press stays silent. A set-up mismatch also arrives as a
+                        // cancellation, but with Google's reason (e.g. "[16] Account reauth
+                        // failed"), so show that reason in every build, including Play's.
+                        is GoogleSignInCancelled -> it.detail
+                            ?.takeUnless { d -> d.contains("cancel", ignoreCase = true) }
+                            ?.let { d -> "Google didn't finish signing you in. Try again, or use your email.\n($d)" }
                         is IllegalStateException -> it.message
                         else -> authErrorMessage(it, "Couldn't sign in with Google. Try again, or use your email.")
                     },
