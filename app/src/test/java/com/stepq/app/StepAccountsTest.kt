@@ -9,8 +9,8 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 class StepAccountsTest {
-    @Test fun firstAccountOnThePhoneKeepsEverything() {
-        assertEquals(mapOf("a" to 0L), StepAccounts.claim(emptyMap(), "a", 123L))
+    @Test fun firstAccountOnThePhoneCountsFromWhenItStarted() {
+        assertEquals(mapOf("a" to 123L), StepAccounts.claim(emptyMap(), "a", 123L))
     }
 
     @Test fun laterAccountsCountFromWhenTheyFirstSignedIn() {
