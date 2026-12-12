@@ -298,6 +298,14 @@ class ScreenshotTest {
         com.stepq.app.ui.profile.ProfileScreen(com.stepq.app.ui.profile.ProfileUiState(loading = true), "Health Connect") {}
     }
 
+    @Test fun a11aFirst10k() = snap("A11a-first-10k") {
+        com.stepq.app.ui.first10k.First10kScreen(com.stepq.app.ui.first10k.First10kUiState(6240, km = 4.8, kcal = 236, activeMinutes = 52), {})
+    }
+    @Test fun a11aFirst10kNotConnected() = snap("A11a-first-10k-not-connected") {
+        com.stepq.app.ui.first10k.First10kScreen(com.stepq.app.ui.first10k.First10kUiState(0, healthConnected = false), {})
+    }
+    @Test fun a11bTenKUnlocked() = snap("A11b-10k-unlocked") { com.stepq.app.ui.first10k.TenKUnlockedScreen("Riya") {} }
+
     @Test fun a12Home() = snap("A12-home") { HomeScreen(home(6240, PikoMood.Nudge), {}, {}, {}) }
     @Test fun a12Loading() = snap("A12-home-loading") { HomeScreen(home(0, PikoMood.Nudge).copy(loading = true), {}, {}, {}) }
     @Test fun a12bGoalReached() = snap("A12b-home-goal-reached") { HomeScreen(home(8000, PikoMood.Cheer), {}, {}, {}) }
