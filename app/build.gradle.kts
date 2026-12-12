@@ -43,6 +43,10 @@ android {
         buildConfigField("boolean", "FIREBASE_ENABLED", hasFirebaseConfig.toString())
         // Google sign-in: the *Web* OAuth client ID from Google Cloud (public, not a secret).
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID")}\"")
+        // Buying inside the app (Pro, QRun hosting, streak restores). Off until the Android app
+        // takes payment through Google Play Billing: Play's payments policy doesn't allow an
+        // outside checkout for digital goods. Off: every buy button falls back to "ask for Pro".
+        buildConfigField("boolean", "IN_APP_PAYMENTS", config("IN_APP_PAYMENTS", "false").toBoolean().toString())
     }
 
     signingConfigs {

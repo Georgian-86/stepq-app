@@ -145,6 +145,7 @@ fun StreaksScreen(
                         plan.feature(com.stepq.app.data.MyPlan.F.STREAK_RESTORES) == null -> null
                         limit == null -> "Unlimited restores"
                         used >= limit && paidLeft > 0 -> "$paidLeft paid restore${if (paidLeft == 1) "" else "s"} left"
+                        used >= limit && !com.stepq.app.ui.components.paymentsOpen -> "No free restores left this month."
                         used >= limit -> "No free restores left this month. $restorePrice each."
                         else -> "${limit - used} of $limit restores left this month"
                     },

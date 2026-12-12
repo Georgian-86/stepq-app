@@ -237,7 +237,10 @@ private fun openUrl(context: Context, url: String) {
 }
 
 /** Under "Post QRun": whether this one is free, uses a paid hosting, or will cost ₹99. */
-fun hostingNote(wallet: com.stepq.app.data.Wallet?): String? {
+fun hostingNote(
+    wallet: com.stepq.app.data.Wallet?,
+    paymentsOpen: Boolean = com.stepq.app.ui.components.paymentsOpen,
+): String? {
     val w = wallet ?: return null
     val price = w.price(com.stepq.app.data.Products.QRUN_HOSTING).text
     val free = w.freeQrunsLeft
@@ -245,6 +248,7 @@ fun hostingNote(wallet: com.stepq.app.data.Wallet?): String? {
         free == null -> null
         free > 0 -> if (free == 1) "This is your free QRun this month." else "$free free QRuns left this month."
         w.credits.qrunHosting > 0 -> "Uses 1 of your ${w.credits.qrunHosting} paid hosting${if (w.credits.qrunHosting == 1) "" else "s"}."
+        !paymentsOpen -> "You've hosted your free QRun this month."
         else -> "You've hosted your free QRun this month. This one is $price."
     }
 }

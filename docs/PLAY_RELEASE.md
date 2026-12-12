@@ -65,3 +65,8 @@ Processors (Supabase, Google Firebase) count as "service providers", not sharing
 ## 4. Before you charge for Pro
 Pro is admin-granted today. Selling Pro inside the Android app must use **Google Play Billing**;
 an external payment link for a digital subscription gets the app rejected.
+
+Play builds therefore ship with in-app payments **off** (`IN_APP_PAYMENTS`, default `false`): Pro
+shows "ask for Pro", and the QRun hosting / streak restore sheets say buying opens soon. Razorpay
+stays in the code for the website and for later. Turn it on (`IN_APP_PAYMENTS=true` in
+`local.properties` or the build environment) only once Play Billing is in.
