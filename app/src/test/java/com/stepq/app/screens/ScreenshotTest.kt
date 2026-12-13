@@ -234,10 +234,36 @@ class ScreenshotTest {
                 if (b % 3 != 0L) share("a", "me", b, 7000 + (b * 913 % 5000).toInt()) else null,
             )
         }
+        fun snapOf(id: String, from: String, to: String, back: Long, opened: Boolean) = com.stepq.app.data.Snap(
+            id, from, to, "$from/snap-$id.jpg", today.minusDays(back).toString(), 5000,
+            "${today.minusDays(back)}T19:42:00+05:30", if (opened) "${today.minusDays(back)}T20:01:00+05:30" else null,
+        )
+        val snaps = listOf(snapOf("1", "a", "me", 2, opened = true), snapOf("2", "me", "a", 1, opened = true), snapOf("3", "a", "me", 0, opened = false))
         com.stepq.app.ui.home.StreakChatScreen(
             com.stepq.app.ui.home.StreakRow(streakFriends[0], 12, sharedToday = false),
             mySteps = 6240, sharing = false, onShare = {}, onBack = {},
-            load = { Result.success(shares) },
+            load = { Result.success(shares + share("a", "me", 0, 3215)) },
+            loadSnaps = { Result.success(snaps) },
+        )
+    }
+    @Test fun a12hSendTo() = snap("A12h-send-to") {
+        com.stepq.app.ui.selfie.SnapSendTo(
+            friends = listOf(
+                com.stepq.app.ui.selfie.SnapFriend("a", "Arjun Mehta", AvatarConfig(skin = 3, outfit = 3), 12, endsTonight = false),
+                com.stepq.app.ui.selfie.SnapFriend("m", "Meera Iyer", AvatarConfig(skin = 1, outfit = 2, style = 1), 4, endsTonight = true),
+                com.stepq.app.ui.selfie.SnapFriend("k", "Kabir Singh", AvatarConfig(skin = 2, outfit = 1), 1, endsTonight = false),
+                com.stepq.app.ui.selfie.SnapFriend("z", "Zoya Khan", AvatarConfig(skin = 4, outfit = 4, headband = 1), 104, endsTonight = true),
+                com.stepq.app.ui.selfie.SnapFriend("r", "Rohan Das", AvatarConfig(skin = 1, outfit = 3), 0, endsTonight = false),
+            ),
+            chatFriendId = "a", sending = false, error = null, onBack = {}, onSend = {},
+        )
+    }
+    @Test fun a12kStreakChatCouldNotLoad() = snap("A12k-streak-chat-could-not-load") {
+        com.stepq.app.ui.home.StreakChatScreen(
+            com.stepq.app.ui.home.StreakRow(streakFriends[0], 12, sharedToday = false),
+            mySteps = 6240, sharing = false, onShare = {}, onBack = {},
+            load = { Result.failure(java.io.IOException("offline")) },
+            quietRetry = false,
         )
     }
     private fun snapSelfie(name: String, sticker: com.stepq.app.ui.selfie.SelfieSticker) = snap(name) {
@@ -257,7 +283,7 @@ class ScreenshotTest {
         ) {
             com.stepq.app.ui.selfie.SelfieStickerLayer(
                 com.stepq.app.ui.selfie.SelfieSticker.Ring, com.stepq.app.ui.selfie.SampleStats,
-                friend = com.stepq.app.ui.selfie.SelfieFriend("a", "Arjun Mehta", 12) {},
+                friend = com.stepq.app.ui.selfie.SelfieFriend("a", "Arjun Mehta", 12, onShared = {}),
             )
         }
     }

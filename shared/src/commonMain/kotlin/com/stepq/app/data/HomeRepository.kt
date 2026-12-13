@@ -2,6 +2,8 @@ package com.stepq.app.data
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.query.Order
 import com.stepq.app.data.Dates.minusDays
 import kotlinx.coroutines.async
@@ -83,6 +85,57 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
     /** The streak chat with one friend: every day either of us shared steps with the other. */
     suspend fun streakChat(friendId: String): Result<List<StepShare>> = runCatching {
         StreakScore.chat((client ?: throw NotConfiguredException()).postgrest, friendId)
+    }
+
+    /** Snaps between me and [friendId] from the last [StreakSnaps.DAYS] days, newest first. */
+    suspend fun streakSnaps(friendId: String, today: LocalDate = Dates.today()): Result<List<Snap>> = runCatching {
+        StreakSnaps.chat((client ?: throw NotConfiguredException()).postgrest, friendId, today.minusDays(StreakSnaps.DAYS))
+    }
+
+    /**
+     * Sends a picture from the StepQ camera to [friendIds] as a snap: uploads it once, then
+     * app.send_snap() delivers it to each friend and shares today's [steps] with them, which
+     * keeps every one of those streaks going. Returns how many friends got it.
+     */
+    suspend fun sendSnap(friendIds: Collection<String>, jpeg: ByteArray, steps: Int, day: LocalDate = Dates.today()): Result<Int> = runCatching {
+        val c = client ?: throw NotConfiguredException()
+        val me = c.auth.currentUserOrNull()?.id ?: throw IllegalStateException("Not signed in")
+        val path = "$me/snap-${nowMillis()}.jpg"
+        val bucket = c.storage.from(StreakSnaps.BUCKET)
+        bucket.upload(path, jpeg) { upsert = false }
+        runCatching {
+            c.postgrest.rpc(
+                "send_snap",
+                kotlinx.serialization.json.buildJsonObject {
+                    put("p_friends", kotlinx.serialization.json.JsonArray(friendIds.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                    put("p_image", kotlinx.serialization.json.JsonPrimitive(path))
+                    put("p_steps", kotlinx.serialization.json.JsonPrimitive(steps))
+                    put("p_day", kotlinx.serialization.json.JsonPrimitive(day.toString()))
+                },
+            ).decodeAs<Int>()
+        }.onFailure { runCatching { bucket.delete(path) } }.getOrThrow()
+    }
+
+    /** Marks a snap sent to me as opened, so the sender sees "Opened". Best effort. */
+    suspend fun openSnap(id: String) {
+        runCatching {
+            (client ?: return).postgrest.rpc("open_snap", kotlinx.serialization.json.buildJsonObject { put("p_id", kotlinx.serialization.json.JsonPrimitive(id)) })
+        }
+    }
+
+    /** A snap's picture (RLS: only its sender and receiver). */
+    suspend fun snapBytes(path: String): ByteArray =
+        (client ?: throw NotConfiguredException()).storage.from(StreakSnaps.BUCKET).downloadAuthenticated(path)
+
+    /** Before deleting the account: removes the snaps I sent from the bucket. Best effort. */
+    suspend fun deleteAllMySnaps() {
+        val c = client ?: return
+        val me = c.auth.currentUserOrNull()?.id ?: return
+        runCatching {
+            val bucket = c.storage.from(StreakSnaps.BUCKET)
+            val paths = bucket.list(me).map { "$me/${it.name}" }
+            if (paths.isNotEmpty()) bucket.delete(paths)
+        }
     }
 
     /** Saves days read from Health Connect. One upsert; RLS only lets the user write their own. */

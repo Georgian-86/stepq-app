@@ -123,7 +123,8 @@ fun FriendsRoute(
             )
         } else {
             Column(Modifier.fillMaxSize()) {
-                FriendsHeader(section, { section = it }, onAddFriend = { adding = true })
+                // A streak chat is full screen: no title, no section tabs.
+                if (!com.stepq.app.ui.components.FullScreen.active) FriendsHeader(section, { section = it }, onAddFriend = { adding = true })
                 val motion = com.stepq.app.ui.components.LocalMotionEnabled.current
                 androidx.compose.animation.AnimatedContent(
                     section,
