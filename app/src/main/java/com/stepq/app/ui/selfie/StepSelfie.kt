@@ -89,9 +89,10 @@ object StepSelfie {
 
     /**
      * Posts a finished picture to the Community feed (set once at start-up). The camera is the
-     * only way to put a photo in a post: the community has no upload of its own.
+     * only way to put a photo in a post: the community has no upload of its own. Only called
+     * after the person has seen the picture, written an optional caption and tapped Post.
      */
-    var poster: (suspend (jpeg: ByteArray) -> Result<Unit>)? = null
+    var poster: (suspend (jpeg: ByteArray, caption: String) -> Result<Unit>)? = null
 
     /**
      * Sends a finished picture as a snap to friends (set once at start-up). Returns how many got it.

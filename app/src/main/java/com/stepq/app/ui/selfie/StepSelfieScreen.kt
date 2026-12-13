@@ -28,6 +28,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -181,6 +183,12 @@ fun StepSelfieScreen(onClose: () -> Unit) {
     }
     BackHandler { if (reviewing) retake() else onClose() }
 
+    // The picture for the caption sheet, kept while the sheet animates away.
+    var draft by remember { mutableStateOf<ImageBitmap?>(null) }
+    var captioning by remember { mutableStateOf(false) }
+    var draftError by remember { mutableStateOf<String?>(null) }
+    var postingDraft by remember { mutableStateOf(false) }
+
     val pager = rememberPagerState(pageCount = { SelfieSticker.entries.size })
     val sticker = SelfieSticker.entries[pager.currentPage]
     val layer = rememberGraphicsLayer()
@@ -312,24 +320,12 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                 val canPost = poster != null && !fromGallery && StepSelfie.friend == null
                 ShareTargets(
                     busy,
+                    // Community doesn't post straight away: it opens the caption sheet first.
                     onCommunity = if (!canPost) null else ({
-                        busy = true
                         scope.launch {
-                            val jpeg = runCatching { jpegBytes(layer.toImageBitmap()) }.getOrNull()
-                            val result = jpeg?.let { poster!!(it) } ?: Result.failure(IllegalStateException())
-                            busy = false
-                            result
-                                .onSuccess {
-                                    StepSelfie.posted()
-                                    message = "Posted to Community"
-                                    kotlinx.coroutines.delay(900)
-                                    onClose()
-                                }
-                                .onFailure { e ->
-                                    // Out of posts this month: close the camera so the Pro sheet shows.
-                                    if (com.stepq.app.ui.components.ProSheets.showFor(e)) onClose()
-                                    else message = com.stepq.app.ui.community.postErrorMessage(e)
-                                }
+                            draft = runCatching { layer.toImageBitmap() }.getOrNull()
+                            draftError = null
+                            if (draft == null) message = "Couldn't make the picture. Try again." else captioning = true
                         }
                     }),
                 ) { target ->
@@ -355,6 +351,43 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+        // Posting to Community: show the picture, take a caption, and post only on "Post".
+        AnimatedVisibility(
+            captioning,
+            enter = fadeIn(tween(160)) + slideInVertically(tween(260)) { it / 3 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it / 3 },
+        ) {
+            draft?.let { picture ->
+                CommunityPostSheet(
+                    picture = picture,
+                    posting = postingDraft,
+                    error = draftError,
+                    onCancel = { if (!postingDraft) captioning = false },
+                    onPost = { caption ->
+                        val poster = StepSelfie.poster ?: return@CommunityPostSheet
+                        postingDraft = true
+                        draftError = null
+                        scope.launch {
+                            val result = runCatching { jpegBytes(picture) }.fold({ poster(it, caption) }, { Result.failure(it) })
+                            postingDraft = false
+                            result
+                                .onSuccess {
+                                    captioning = false
+                                    StepSelfie.posted()
+                                    message = "Posted to Community"
+                                    kotlinx.coroutines.delay(900)
+                                    onClose()
+                                }
+                                .onFailure { e ->
+                                    // Out of posts this month: close the camera so the Pro sheet shows.
+                                    if (com.stepq.app.ui.components.ProSheets.showFor(e)) onClose()
+                                    else draftError = com.stepq.app.ui.community.postErrorMessage(e)
+                                }
+                        }
+                    },
+                )
             }
         }
         // Send to (A12h): who gets the snap.

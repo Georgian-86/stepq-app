@@ -81,8 +81,8 @@ class StepqApplication : Application() {
             home.sendSnap(ids, jpeg, com.stepq.app.ui.selfie.StepSelfie.stats.value.steps)
         }
         // The StepQ camera is the only way to put a photo in a Community post.
-        com.stepq.app.ui.selfie.StepSelfie.poster = { jpeg ->
-            community.createPhotoPost(jpeg).map { com.stepq.app.data.Pro.refreshAsync(); Unit }
+        com.stepq.app.ui.selfie.StepSelfie.poster = { jpeg, caption ->
+            community.createPhotoPost(jpeg, caption).map { com.stepq.app.data.Pro.refreshAsync(); Unit }
         }
         createNotificationChannel()
         com.stepq.app.push.WaterInbox.schedule(this)
