@@ -60,12 +60,16 @@ class StepsReader(private val context: Context) {
         }
 
     /**
-     * Health Connect holds everything walked on this phone. An account that first signed in
-     * here after another one only gets steps from that moment on (see [StepAccounts]).
+     * Health Connect holds everything walked on this phone, from before StepQ too. Only steps
+     * from the moment the account connected it count (see [StepAccounts]).
      */
     private suspend fun readHealthConnect(userId: String, today: LocalDate, days: Int): List<DailySteps> {
         val client = HealthConnectClient.getOrCreate(context)
-        val windows = HealthWindows.of(today, days, accounts.since(userId))
+        // Reading Health Connect before this version kept its start: an account known here
+        // with no phone ledger was already on Health Connect. Anyone else connects now.
+        val alreadyReading = accounts.knows(userId) && !phone.hasLedger(userId)
+        val since = maxOf(accounts.since(userId), accounts.healthConnectSince(userId, alreadyReading))
+        val windows = HealthWindows.of(today, days, since)
         val metrics = setOf(
             StepsRecord.COUNT_TOTAL,
             DistanceRecord.DISTANCE_TOTAL,

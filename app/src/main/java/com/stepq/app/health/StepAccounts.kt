@@ -9,10 +9,13 @@ import java.time.ZoneId
 /**
  * Which StepQ accounts have counted steps on this phone, and from when.
  *
- * The phone's step counter and Health Connect belong to the phone, not to a StepQ account. If
- * someone logs out and a different account logs in, the steps already walked on this phone
- * were walked by the first person, so the new account starts at 0 from the moment it first
- * signs in here. The first account ever used on the phone keeps everything, as before.
+ * The phone's step counter and Health Connect belong to the phone, not to a StepQ account, and
+ * hold steps walked before StepQ was set up. Every account counts from the moment it first
+ * counted steps here: nothing walked before that, by them or by anyone else on the phone, is
+ * added. (Accounts set up before this rule may still have 0, "everything", stored; they keep it.)
+ *
+ * Health Connect also counts from the moment it was connected ([healthConnectSince]), so
+ * connecting it later doesn't pull in the weeks it already holds.
  */
 class StepAccounts(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("step_accounts", Context.MODE_PRIVATE)
@@ -26,10 +29,34 @@ class StepAccounts(context: Context) {
         return claimed.getValue(userId)
     }
 
+    /** Whether no account other than [userId] has counted steps on this phone. */
+    fun noOtherAccount(userId: String): Boolean = prefs.all.keys.none { it != userId }
+
+    /** Whether [userId] has counted steps on this phone before. */
+    fun knows(userId: String): Boolean = prefs.contains(userId)
+
+    /**
+     * When [userId] connected Health Connect on this phone, in epoch ms, recorded the first time
+     * it is asked for. [alreadyReading] means the account was reading Health Connect before
+     * this was kept (an earlier version): it keeps what it had, from [since].
+     */
+    @Synchronized
+    fun healthConnectSince(userId: String, alreadyReading: Boolean, nowMs: Long = System.currentTimeMillis()): Long {
+        val key = "$HC_PREFIX$userId"
+        if (sources.contains(key)) return sources.getLong(key, nowMs)
+        val start = if (alreadyReading) since(userId, nowMs) else nowMs
+        sources.edit().putLong(key, start).apply()
+        return start
+    }
+
+    private val sources = context.applicationContext.getSharedPreferences("step_sources", Context.MODE_PRIVATE)
+
     companion object {
-        /** Adds [userId] to [known]: the first account on the phone gets 0, later ones [nowMs]. */
+        private const val HC_PREFIX = "hc_"
+
+        /** Adds [userId] to [known], counting from [nowMs]. Accounts already known keep their start. */
         fun claim(known: Map<String, Long>, userId: String, nowMs: Long): Map<String, Long> =
-            if (userId in known) known else known + (userId to if (known.isEmpty()) 0L else nowMs)
+            if (userId in known) known else known + (userId to nowMs)
     }
 }
 

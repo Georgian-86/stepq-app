@@ -60,8 +60,8 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
     fun record(userId: String, counter: Long, today: LocalDate = LocalDate.now()): Map<String, Int> {
         val now = System.currentTimeMillis()
         val bootTime = now - SystemClock.elapsedRealtime()
-        // Steps since the phone booted only count for the first account used on it. A later
-        // account starts from its first reading, so it doesn't inherit someone else's walk.
+        // Steps since the phone booted only count for accounts set up before counting started
+        // at connection time (stored start 0). Everyone else starts from their first reading.
         val firstAccount = accounts.since(userId) == 0L
         val zone = ZoneId.systemDefault()
         val bootedToday = firstAccount && Instant.ofEpochMilli(bootTime).atZone(zone).toLocalDate() == today
@@ -81,6 +81,9 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
     var activeUser: String?
         get() = prefs.getString(ACTIVE_USER, null)
         set(value) { prefs.edit().putString(ACTIVE_USER, value).apply() }
+
+    /** Whether [userId] has counted with the phone's own counter here. */
+    fun hasLedger(userId: String): Boolean = prefs.contains(keyFor(userId))
 
     /** Android's count of boots since the phone was set up, or null where it isn't kept. */
     private fun bootCount(): Int? =
@@ -151,7 +154,7 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
      */
     private fun adoptLegacy(userId: String): String? {
         val legacy = prefs.getString(LEGACY_KEY, null) ?: return null
-        if (accounts.since(userId) != 0L) return null
+        if (!accounts.noOtherAccount(userId)) return null
         prefs.edit().putString(keyFor(userId), legacy).remove(LEGACY_KEY).apply()
         return legacy
     }

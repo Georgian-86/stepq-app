@@ -71,19 +71,19 @@ class PhoneStepCounterTest {
         val values = mutableListOf<Long>()
         val job = launch(Dispatchers.Unconfined) { counter.counterUpdates().take(4).toList(values) }
         yield()
-        // Robolectric's clock boots "today", so the first total counts as today's steps.
+        // The first total only sets the start: steps from before StepQ counted don't count.
         listOf(1_000f, 1_010f, 1_050f, 1_200f).forEach { send(it) }
         job.join()
         assertEquals(listOf(1_000L, 1_010L, 1_050L, 1_200L), values)
 
         var days = emptyMap<String, Int>()
         values.forEach { days = counter.record(ME, it, today) }
-        assertEquals(1_200, days[today.toString()])
+        assertEquals(200, days[today.toString()])
         assertTrue(sensors.listeners.isEmpty())
 
         // A second phone session (same ledger) keeps adding on top.
         days = PhoneStepCounter(app).record(ME, 1_500, today)
-        assertEquals(1_500, days[today.toString()])
+        assertEquals(500, days[today.toString()])
     }
 
     @Test fun anotherAccountOnThePhoneStartsAtZero() {
@@ -91,14 +91,14 @@ class PhoneStepCounterTest {
         shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
         val counter = PhoneStepCounter(app)
         counter.record(ME, 1_000, today)
-        assertEquals(4_000, counter.record(ME, 4_000, today)[today.toString()])
+        assertEquals(3_000, counter.record(ME, 4_000, today)[today.toString()])
 
         // Log out, a friend logs in on the same phone: their day starts at 0.
         assertEquals(0, counter.record(FRIEND, 4_100, today)[today.toString()])
         assertEquals(500, counter.record(FRIEND, 4_600, today)[today.toString()])
 
         // Back to the first account: only what was walked while it was signed in counts.
-        assertEquals(4_000, PhoneStepCounter(app).record(ME, 4_000, today)[today.toString()])
+        assertEquals(3_000, PhoneStepCounter(app).record(ME, 4_000, today)[today.toString()])
     }
 
     @Test fun theOldSharedLedgerGoesToTheFirstAccountOnly() {
@@ -110,6 +110,17 @@ class PhoneStepCounterTest {
         val counter = PhoneStepCounter(app)
         assertEquals(2_000, counter.record(ME, 2_000, today)[today.toString()])
         assertEquals(0, counter.record(FRIEND, 2_000, today)[today.toString()])
+    }
+
+    /** The reported bug: connecting Health Connect showed the week it already held. */
+    @Test fun healthConnectCountsFromWhenItWasConnected() {
+        val accounts = com.stepq.app.health.StepAccounts(app)
+        assertEquals(1_000L, accounts.healthConnectSince(ME, alreadyReading = false, nowMs = 1_000L))
+        // Asking again later keeps the moment it was connected.
+        assertEquals(1_000L, accounts.healthConnectSince(ME, alreadyReading = false, nowMs = 9_000L))
+        // An account that read Health Connect before this was kept keeps its start.
+        accounts.since(FRIEND, nowMs = 0L)
+        assertEquals(0L, accounts.healthConnectSince(FRIEND, alreadyReading = true, nowMs = 5_000L))
     }
 
     private companion object {
