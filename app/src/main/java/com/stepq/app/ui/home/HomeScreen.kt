@@ -421,7 +421,7 @@ private fun ScoreBadge(score: Int) {
 }
 
 @Composable
-private fun ConnectCard(onConnect: () -> Unit) {
+internal fun ConnectCard(onConnect: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(StepqDimens.RadiusM)).background(StepqColors.Mint).padding(16.dp),
     ) {
@@ -433,7 +433,7 @@ private fun ConnectCard(onConnect: () -> Unit) {
 }
 
 @Composable
-private fun StatCard(icon: ImageVector, value: String, label: String, modifier: Modifier = Modifier) {
+internal fun StatCard(icon: ImageVector, value: String, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(StepqDimens.RadiusM)).background(StepqColors.Mint).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

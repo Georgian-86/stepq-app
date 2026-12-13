@@ -42,6 +42,7 @@ import com.stepq.app.ui.components.StepqButton
 import com.stepq.app.ui.components.StepqButtonStyle
 import com.stepq.app.ui.theme.StepqColors
 import com.stepq.app.ui.theme.StepqType
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 
 enum class Tab(val label: String, val icon: ImageVector) {
@@ -90,6 +91,12 @@ fun MainShell(
             sessionReady = true
         }
     }
+    // The First 10K lock (A11a/A11b): until this account has walked 10,000 steps in total,
+    // its screen takes the place of the tabs, with no tab bar.
+    val userId = androidx.compose.runtime.remember(client) {
+        runCatching { client?.auth?.currentUserOrNull()?.id }.getOrNull()
+    }
+    com.stepq.app.ui.first10k.First10kGate(home, userId) {
     Scaffold(
         containerColor = StepqColors.White,
         bottomBar = {
@@ -165,6 +172,7 @@ fun MainShell(
             }
             }
         }
+    }
     }
     // "Upgrade to StepQ Pro" on a limit sheet opens the upgrade page.
     com.stepq.app.ui.components.ProSheetHost(onSeePro = { com.stepq.app.ui.pro.UpgradePrompt.show() })

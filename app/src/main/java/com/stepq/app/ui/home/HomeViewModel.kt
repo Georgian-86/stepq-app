@@ -53,6 +53,11 @@ data class HomeUiState(
     val shareTo: List<com.stepq.app.data.PersonSummary> = emptyList(),
     val sharing: Boolean = false,
     val toast: String? = null,
+    /** Every step saved since the account started counting: the First 10K total (A11a). */
+    val lifetimeSteps: Int = 0,
+    val lifetimeKm: Double = 0.0,
+    val lifetimeKcal: Int = 0,
+    val lifetimeActiveMinutes: Int = 0,
 )
 
 class HomeViewModel(
@@ -250,6 +255,10 @@ class HomeViewModel(
             mood = mood,
             healthConnected = connected,
             shareTo = data.friendsToday.map { it.first }.sortedBy { it.displayName },
+            lifetimeSteps = data.myDays.sumOf { it.steps },
+            lifetimeKm = data.myDays.sumOf { it.distanceM } / 1000.0,
+            lifetimeKcal = data.myDays.sumOf { it.calories },
+            lifetimeActiveMinutes = data.myDays.sumOf { it.activeMinutes },
         )
     }
 
