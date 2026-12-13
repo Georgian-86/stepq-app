@@ -70,23 +70,23 @@ data class AdBanner(
  */
 val homeAdBanners: List<AdBanner> = listOf(
     AdBanner(
-        "challenge", "StepQ challenges", "Monthly challenge is live", "Climb the leaderboard with every walk.",
+        "challenge", "StepQ challenges", "Monthly challenge", "Climb the leaderboard with every walk.",
         "Join now", Color(0xFFEAF2FF), Color(0xFF1D4ED8), Icons.Outlined.EmojiEvents,
     ),
     AdBanner(
-        "invite", "Better together", "Walk with your friends", "Invite friends and start streaks together.",
+        "invite", "Better together", "Walk with friends", "Invite friends and start a streak together.",
         "Invite", Color(0xFFE6F7F6), Color(0xFF0F766E), Icons.Outlined.GroupAdd,
     ),
     AdBanner(
-        "selfie", "Step selfie", "Show off today's steps", "Snap a selfie with your steps on a sticker.",
+        "selfie", "Step selfie", "Show off your steps", "Snap a selfie with your steps on a sticker.",
         "Try it", Color(0xFFFFF3D6), Color(0xFF8A5A00), Icons.Outlined.PhotoCamera,
     ),
     AdBanner(
-        "streaks", "Streaks", "Don't break the chain", "Share your steps daily to keep streaks alive.",
+        "streaks", "Streaks", "Keep streaks alive", "Share your steps every day to keep them going.",
         "Share", Color(0xFFFDE6E1), Color(0xFFB8321C), Icons.Outlined.LocalFireDepartment,
     ),
     AdBanner(
-        "10k", "Daily tip", "Aim for 10,000 today", "A 20-minute walk after dinner gets you close.",
+        "10k", "Daily tip", "Walk 10K today", "A 20-minute walk after dinner gets you close.",
         "Let's go", Color(0xFFF3F0FC), Color(0xFF5B3BA8), Icons.Outlined.DirectionsWalk,
     ),
 )
@@ -145,11 +145,11 @@ fun AdCarousel(banners: List<AdBanner>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AdCard(ad: AdBanner, onClick: () -> Unit) {
+internal fun AdCard(ad: AdBanner, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(132.dp)
+            .height(148.dp)
             .clip(RoundedCornerShape(StepqDimens.RadiusM))
             .background(ad.background)
             .clickable(role = Role.Button, onClickLabel = ad.cta, onClick = onClick)
@@ -170,28 +170,30 @@ private fun AdCard(ad: AdBanner, onClick: () -> Unit) {
             tint = ad.accent,
             modifier = Modifier.size(56.dp).align(Alignment.CenterEnd).offset(x = (-14).dp),
         )
-        Column(
-            Modifier.fillMaxSize().padding(start = 16.dp, end = 96.dp, top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(ad.sponsor, style = StepqType.Small, color = StepqColors.Muted, maxLines = 1)
-                Text(
-                    ad.title, style = StepqType.Subheading, color = ad.accent,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+        // Top to bottom: label, title, subtitle, button. The button always keeps its full
+        // size at the bottom; if a big font or a narrow phone leaves less room, the subtitle
+        // gives way (fewer lines, then an ellipsis) instead of the button being squashed.
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 92.dp, top = 12.dp, bottom = 12.dp)) {
+            Text(ad.sponsor, style = StepqType.Small, color = StepqColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                ad.title, style = StepqType.Subheading, color = ad.accent,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Box(Modifier.weight(1f).fillMaxWidth().padding(top = 2.dp)) {
                 Text(
                     ad.subtitle, style = StepqType.Small, color = StepqColors.Ink,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             Box(
                 Modifier
+                    .height(32.dp)
                     .clip(CircleShape)
                     .background(ad.accent)
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(ad.cta.uppercase(), style = StepqType.SmallStrong, color = StepqColors.White)
+                Text(ad.cta.uppercase(), style = StepqType.SmallStrong, color = StepqColors.White, maxLines = 1, softWrap = false)
             }
         }
     }

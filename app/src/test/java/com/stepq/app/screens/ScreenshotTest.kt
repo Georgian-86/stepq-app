@@ -354,6 +354,21 @@ class ScreenshotTest {
     }
     @Test fun a11bTenKUnlocked() = snap("A11b-10k-unlocked") { com.stepq.app.ui.first10k.TenKUnlockedScreen("Riya") {} }
 
+    /** Every Home banner on a small phone with the biggest common font size: nothing may be cut off. */
+    @Config(qualifiers = "w360dp-h800dp-xxhdpi")
+    @Test fun a12HomeBannersBigFont() = snap("A12-home-banners-big-font") {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale = 1.3f),
+        ) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White).padding(start = 20.dp, end = 48.dp, top = 12.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                com.stepq.app.ui.home.homeAdBanners.forEach { com.stepq.app.ui.home.AdCard(it) {} }
+            }
+        }
+    }
     @Test fun a12Home() = snap("A12-home") { HomeScreen(home(6240, PikoMood.Nudge), {}, {}, {}) }
     @Test fun a12Loading() = snap("A12-home-loading") { HomeScreen(home(0, PikoMood.Nudge).copy(loading = true), {}, {}, {}) }
     @Test fun a12bGoalReached() = snap("A12b-home-goal-reached") { HomeScreen(home(8000, PikoMood.Cheer), {}, {}, {}) }
