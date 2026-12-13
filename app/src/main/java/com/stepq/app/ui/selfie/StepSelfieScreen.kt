@@ -420,7 +420,7 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                             chatFriend.onSnapSent()
                             onClose()
                         }
-                        .onFailure { snapError = "Couldn't send the snap. Check your connection and try again." }
+                        .onFailure { e -> snapError = snapErrorMessage(e) }
                 }
             }
         }

@@ -8,6 +8,7 @@ import com.stepq.app.ui.home.snapStatus
 import com.stepq.app.ui.selfie.SnapFriend
 import com.stepq.app.ui.selfie.namesLine
 import com.stepq.app.ui.selfie.sendToOrder
+import com.stepq.app.ui.selfie.snapErrorMessage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -51,5 +52,11 @@ class StreakSnapsTest {
         assertEquals("Aman and Meera", namesLine(listOf("Aman", "Meera Iyer")))
         assertEquals("Aman, Meera and Dev", namesLine(listOf("Aman", "Meera", "Dev")))
         assertEquals("Aman, Meera and 3 others", namesLine(listOf("Aman", "Meera", "Dev", "Riya", "Kabir")))
+    }
+
+    @Test fun snapErrorsSayWhy() {
+        assertEquals(true, snapErrorMessage(RuntimeException("Bucket not found")).startsWith("Snaps aren't switched on"))
+        assertEquals(true, snapErrorMessage(RuntimeException("Could not find the function app.send_snap")).startsWith("Snaps aren't switched on"))
+        assertEquals(true, snapErrorMessage(java.io.IOException("timeout")).startsWith("Couldn't send the snap"))
     }
 }
