@@ -22,11 +22,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DirectionsRun
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.LocalDrink
-import androidx.compose.material.icons.outlined.SelfImprovement
-import androidx.compose.material.icons.outlined.Watch
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +49,7 @@ import com.stepq.app.ui.theme.StepqDimens
 import com.stepq.app.ui.theme.StepqType
 
 /**
- * One advertisement banner on Home. [url] is where a tap goes; a banner without one
+ * One banner on Home: StepQ's own for now, ads maybe later. [sponsor] is the small line above the title. [url] is where a tap goes; a banner without one
  * (the placeholders below) does nothing when tapped.
  */
 data class AdBanner(
@@ -65,36 +65,36 @@ data class AdBanner(
 )
 
 /**
- * The five banners Home shows. These are placeholders with made-up sponsors until real
- * partners and creatives are in; swap them here (or load them from the backend later).
+ * The five banners Home shows. For now they're StepQ's own banners (no third-party ads);
+ * edit them here, and give one a [AdBanner.url] to make a tap open it.
  */
 val homeAdBanners: List<AdBanner> = listOf(
     AdBanner(
-        "shoes", "Sponsored", "Running shoes, 30% off", "Light, cushioned pairs for your daily 10K.",
-        "Shop now", Color(0xFFEAF2FF), Color(0xFF1D4ED8), Icons.Outlined.DirectionsRun,
+        "challenge", "StepQ challenges", "Monthly challenge is live", "Climb the leaderboard with every walk.",
+        "Join now", Color(0xFFEAF2FF), Color(0xFF1D4ED8), Icons.Outlined.EmojiEvents,
     ),
     AdBanner(
-        "hydration", "Sponsored", "Stay hydrated on the go", "Electrolyte drinks from ₹29, delivered in minutes.",
-        "Order now", Color(0xFFE6F7F6), Color(0xFF0F766E), Icons.Outlined.LocalDrink,
+        "invite", "Better together", "Walk with your friends", "Invite friends and start streaks together.",
+        "Invite", Color(0xFFE6F7F6), Color(0xFF0F766E), Icons.Outlined.GroupAdd,
     ),
     AdBanner(
-        "band", "Sponsored", "Fitness bands from ₹1,499", "Track steps, sleep and heart rate all day.",
-        "Explore", Color(0xFFFFF3D6), Color(0xFF8A5A00), Icons.Outlined.Watch,
+        "selfie", "Step selfie", "Show off today's steps", "Snap a selfie with your steps on a sticker.",
+        "Try it", Color(0xFFFFF3D6), Color(0xFF8A5A00), Icons.Outlined.PhotoCamera,
     ),
     AdBanner(
-        "protein", "Sponsored", "Protein snacks, buy 2 get 1", "Bars and shakes for after your walk.",
-        "Grab deal", Color(0xFFFDE6E1), Color(0xFFB8321C), Icons.Outlined.FitnessCenter,
+        "streaks", "Streaks", "Don't break the chain", "Share your steps daily to keep streaks alive.",
+        "Share", Color(0xFFFDE6E1), Color(0xFFB8321C), Icons.Outlined.LocalFireDepartment,
     ),
     AdBanner(
-        "yoga", "Sponsored", "Yoga mats starting ₹399", "Stretch it out on rest days.",
-        "Shop now", Color(0xFFF3F0FC), Color(0xFF5B3BA8), Icons.Outlined.SelfImprovement,
+        "10k", "Daily tip", "Aim for 10,000 today", "A 20-minute walk after dinner gets you close.",
+        "Let's go", Color(0xFFF3F0FC), Color(0xFF5B3BA8), Icons.Outlined.DirectionsWalk,
     ),
 )
 
 private const val AutoAdvanceMs = 4_000L
 
 /**
- * A swipeable row of ad banners, like the offer carousels in food and grocery apps: the
+ * A swipeable row of banners, like the offer carousels in food and grocery apps: the
  * next banner peeks in from the right, it moves on by itself every few seconds (not while
  * the user is swiping), and dots underneath show where you are.
  */
@@ -153,7 +153,7 @@ private fun AdCard(ad: AdBanner, onClick: () -> Unit) {
             .clip(RoundedCornerShape(StepqDimens.RadiusM))
             .background(ad.background)
             .clickable(role = Role.Button, onClickLabel = ad.cta, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "Ad: ${ad.title}. ${ad.subtitle}" },
+            .semantics(mergeDescendants = true) { contentDescription = "${ad.title}. ${ad.subtitle}" },
     ) {
         // Big soft circle with the product icon on the right, like a product shot.
         Box(
@@ -194,17 +194,5 @@ private fun AdCard(ad: AdBanner, onClick: () -> Unit) {
                 Text(ad.cta.uppercase(), style = StepqType.SmallStrong, color = StepqColors.White)
             }
         }
-        // The "AD" tag, top right, so it's never mistaken for StepQ's own content.
-        Text(
-            "AD",
-            style = StepqType.Label,
-            color = StepqColors.Muted,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(8.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(StepqColors.White.copy(alpha = 0.85f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
     }
 }
