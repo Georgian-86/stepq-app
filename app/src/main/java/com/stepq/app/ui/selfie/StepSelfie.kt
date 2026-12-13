@@ -32,7 +32,49 @@ data class SelfieStats(
  * A selfie taken from a streak chat: the sticker carries our streak, and sharing or saving it
  * also shares today's steps with this friend, which keeps the streak going.
  */
-data class SelfieFriend(val id: String, val name: String, val streak: Int, val onShared: () -> Unit)
+data class SelfieFriend(
+    val id: String,
+    val name: String,
+    val streak: Int,
+    val onShared: () -> Unit,
+    /** Everyone a snap from this chat can go to (this friend included), for the Send to list. */
+    val everyone: List<SnapFriend> = emptyList(),
+    /** After a snap was sent from this chat: reload the chat and the streaks. */
+    val onSnapSent: () -> Unit = {},
+)
+
+/** A friend in the camera's Send to list. */
+data class SnapFriend(
+    val id: String,
+    val name: String,
+    val avatar: com.stepq.app.data.AvatarConfig,
+    val streak: Int,
+    val endsTonight: Boolean,
+)
+
+/**
+ * The Send to list, Snapchat style: this chat's friend first, then streaks ending tonight, then
+ * the longest streaks, then everyone else by name.
+ */
+fun sendToOrder(everyone: List<SnapFriend>, chatFriendId: String?): List<SnapFriend> =
+    everyone.distinctBy { it.id }.sortedWith(
+        compareByDescending<SnapFriend> { it.id == chatFriendId }
+            .thenByDescending { it.endsTonight }
+            .thenByDescending { it.streak }
+            .thenBy { it.name.lowercase() },
+    )
+
+/** "Aman", "Aman and Meera", "Aman, Meera and Dev", "Aman, Meera and 3 others". */
+fun namesLine(names: List<String>): String {
+    val first = names.map { it.substringBefore(' ') }
+    return when (first.size) {
+        0 -> ""
+        1 -> first[0]
+        2 -> "${first[0]} and ${first[1]}"
+        3 -> "${first[0]}, ${first[1]} and ${first[2]}"
+        else -> "${first[0]}, ${first[1]} and ${first.size - 2} others"
+    }
+}
 
 /**
  * The step selfie camera, opened from Home, Streaks, each streak chat and the Community feed and drawn over the whole app.
@@ -50,6 +92,24 @@ object StepSelfie {
      * only way to put a photo in a post: the community has no upload of its own.
      */
     var poster: (suspend (jpeg: ByteArray) -> Result<Unit>)? = null
+
+    /**
+     * Sends a finished picture as a snap to friends (set once at start-up). Returns how many got it.
+     * It also shares today's steps with them, so each of those streaks is kept.
+     */
+    var snapSender: (suspend (jpeg: ByteArray, friendIds: Set<String>) -> Result<Int>)? = null
+
+    /** What the last snap sent said ("Snap sent to Aman and Meera"), shown in the chat. */
+    var snapSent by mutableStateOf<String?>(null)
+
+    /** When a snap was last sent, so the streak chat reloads. */
+    var snapSentAt by mutableStateOf(0L)
+        private set
+
+    fun snapDelivered(message: String) {
+        snapSent = message
+        snapSentAt = System.currentTimeMillis()
+    }
 
     /** When a picture last went to the Community feed, so the feed can reload. */
     var postedAt by mutableStateOf(0L)

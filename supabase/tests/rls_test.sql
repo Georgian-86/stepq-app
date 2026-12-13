@@ -943,6 +943,32 @@ select pg_temp.expect(app.post_photo_visible('00000000-0000-0000-0000-0000000000
 select pg_temp.expect(not app.post_photo_visible('00000000-0000-0000-0000-0000000000d1/other.jpg'), 'photo post: a file not on any post stays private');
 reset role;
 
+-- Streak snaps: sent only to friends, readable only by sender and receiver, written only through functions.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect(app.send_snap(array['00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000000a']::uuid[],
+  '00000000-0000-0000-0000-0000000000d1/snap-1765600000000.jpg', 4321, current_date) = 1, 'snap: only friends get it');
+select pg_temp.expect((select steps from app.step_shares where from_user = auth.uid() and to_user = '00000000-0000-0000-0000-0000000000d2' and day = current_date) = 4321, 'snap: shares today''s steps too');
+select pg_temp.expect(app.snap_visible('00000000-0000-0000-0000-0000000000d1/snap-1765600000000.jpg'), 'snap: sender sees the photo');
+select pg_temp.expect_error($$select app.send_snap(array['00000000-0000-0000-0000-0000000000d2']::uuid[], '00000000-0000-0000-0000-0000000000d2/snap-1.jpg', 1, current_date)$$, 'snap: someone else''s photo');
+select pg_temp.expect_error($$select app.send_snap(array['00000000-0000-0000-0000-0000000000d2']::uuid[], '00000000-0000-0000-0000-0000000000d1/../x.jpg', 1, current_date)$$, 'snap: odd path');
+select pg_temp.expect_error($$select app.send_snap(array[]::uuid[], '00000000-0000-0000-0000-0000000000d1/snap-2.jpg', 1, current_date)$$, 'snap: nobody picked');
+select pg_temp.expect_error($$select app.send_snap(array['00000000-0000-0000-0000-0000000000d2']::uuid[], '00000000-0000-0000-0000-0000000000d1/snap-3.jpg', 1, current_date - 5)$$, 'snap: an old day');
+select pg_temp.expect_error($$insert into app.snaps (from_user, to_user, image_path, day, steps) values (auth.uid(), '00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1/snap-4.jpg', current_date, 1)$$, 'snap: writing the table directly');
+select app.open_snap((select id from app.snaps limit 1));
+select pg_temp.expect((select opened_at from app.snaps limit 1) is null, 'snap: the sender can''t mark it opened');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.expect((select count(*) from app.snaps) = 1, 'snap: the friend sees it');
+select pg_temp.expect(app.snap_visible('00000000-0000-0000-0000-0000000000d1/snap-1765600000000.jpg'), 'snap: the friend sees the photo');
+select app.open_snap((select id from app.snaps limit 1));
+select pg_temp.expect((select opened_at from app.snaps limit 1) is not null, 'snap: the friend opens it');
+select pg_temp.expect_error($$update app.snaps set opened_at = null$$, 'snap: changing it directly');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect((select count(*) from app.snaps) = 0, 'snap: others can''t read it');
+select pg_temp.expect(not app.snap_visible('00000000-0000-0000-0000-0000000000d1/snap-1765600000000.jpg'), 'snap: others can''t see the photo');
+reset role;
+
 select set_config('request.jwt.claims', '', false);
 set role anon;
 select pg_temp.expect_error('select * from app.profiles', 'anon reading profiles');
@@ -959,6 +985,8 @@ select pg_temp.expect_error($$select * from app.posts$$, 'anon reading posts');
 select pg_temp.expect_error($$select app.create_post('hi')$$, 'anon posting');
 select pg_temp.expect_error($$select * from app.post_photos(array[]::uuid[])$$, 'anon reading post photos');
 select pg_temp.expect_error($$select app.export_my_data()$$, 'anon exporting data');
+select pg_temp.expect_error($$select app.send_snap(array[]::uuid[], 'x', 1, current_date)$$, 'anon sending a snap');
+select pg_temp.expect_error($$select * from app.snaps$$, 'anon reading snaps');
 select pg_temp.expect_error($$select app.record_consent('terms_privacy', 'x')$$, 'anon recording consent');
 select pg_temp.expect_error($$select * from app.user_blocks$$, 'anon reading blocks');
 select pg_temp.expect_error($$select * from app.match_contacts(array['00'])$$, 'anon matching contacts after audit');

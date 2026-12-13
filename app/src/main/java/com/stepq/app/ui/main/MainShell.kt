@@ -100,7 +100,8 @@ fun MainShell(
     Scaffold(
         containerColor = StepqColors.White,
         bottomBar = {
-            Column {
+            // A full-screen page (a streak chat) hides the tab bar.
+            if (!com.stepq.app.ui.components.FullScreen.active) Column {
                 HorizontalDivider(color = StepqColors.Line)
                 NavigationBar(containerColor = StepqColors.White, tonalElevation = 0.dp) {
                     Tab.entries.forEach { t ->

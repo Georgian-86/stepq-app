@@ -79,6 +79,8 @@ fun StreaksScreen(
     /** Loads the streak chat with one friend; none without it. */
     loadChat: (suspend (friendId: String) -> Result<List<com.stepq.app.data.StepShare>>)? = null,
     onRefresh: () -> Unit = {},
+    /** Snaps in a streak chat; none without them. */
+    snaps: StreakSnapsAccess? = null,
 ) {
     val groups = streakGroups(state.shareTo, state.streaks, state.sharedTodayWith)
     // The friend whose streak chat is open, Snapchat style; null for the list.
@@ -92,6 +94,13 @@ fun StreaksScreen(
             onShare = { onShare(setOf(chatRow.person.id)) },
             onBack = { chatWith = null },
             load = { loadChat(chatRow.person.id) },
+            loadSnaps = { snaps?.load?.invoke(chatRow.person.id) ?: Result.success(emptyList()) },
+            openSnap = { snaps?.open?.invoke(it.id) },
+            snapBytes = snaps?.bytes,
+            everyone = (groups.endingTonight + groups.going + groups.notStarted).map {
+                com.stepq.app.ui.selfie.SnapFriend(it.person.id, it.person.displayName, it.person.avatar, it.streak, it.endsTonight)
+            },
+            onSnapSent = onRefresh,
         )
         return
     }
@@ -371,6 +380,13 @@ fun StreaksSection(repo: com.stepq.app.data.HomeRepository, onAddFriend: () -> U
         onPinBff = vm::pinBff,
         loadChat = { id -> repo.streakChat(id) },
         onRefresh = vm::refresh,
+        snaps = remember(repo) {
+            StreakSnapsAccess(
+                load = { id -> repo.streakSnaps(id) },
+                open = { id -> repo.openSnap(id) },
+                bytes = { path -> repo.snapBytes(path) },
+            )
+        },
     )
 }
 
@@ -500,3 +516,10 @@ private fun BffPicker(friends: List<com.stepq.app.data.PersonSummary>, current: 
         }
     }
 }
+
+/** How a streak chat reads snaps: the chat's snaps, marking one opened, and a snap's picture. */
+class StreakSnapsAccess(
+    val load: suspend (friendId: String) -> Result<List<com.stepq.app.data.Snap>>,
+    val open: suspend (snapId: String) -> Unit,
+    val bytes: suspend (path: String) -> ByteArray,
+)

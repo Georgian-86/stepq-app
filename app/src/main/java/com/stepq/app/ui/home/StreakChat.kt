@@ -1,5 +1,6 @@
 package com.stepq.app.ui.home
 
+import com.stepq.app.data.Snap
 import com.stepq.app.data.StepShare
 import java.time.Duration
 import java.time.LocalDate
@@ -17,22 +18,32 @@ data class ChatDay(
     val theirs: Int?,
     val streakDay: Int = 0,
     val milestone: Int? = null,
+    /** Snaps they sent me that day, oldest first. */
+    val theirSnaps: List<Snap> = emptyList(),
+    /** Snaps I sent them that day, oldest first. */
+    val mySnaps: List<Snap> = emptyList(),
 )
 
 /** Snapchat-style milestones a streak celebrates on the day it reaches them. */
 val STREAK_MILESTONES = listOf(3, 7, 14, 30, 50, 100, 150, 200, 365, 500, 1000)
 
-/** The streak chat, newest day first, from shares in either direction. */
-fun chatDays(shares: List<StepShare>, friendId: String): List<ChatDay> {
+/** The streak chat, newest day first, from shares and snaps in either direction. */
+fun chatDays(shares: List<StepShare>, friendId: String, snaps: List<Snap> = emptyList()): List<ChatDay> {
     val mine = shares.filter { it.toUser == friendId }.associate { LocalDate.parse(it.day) to it.steps }
     val theirs = shares.filter { it.fromUser == friendId }.associate { LocalDate.parse(it.day) to it.steps }
-    val days = (mine.keys + theirs.keys).sortedDescending()
+    val sorted = snaps.sortedBy { it.createdAt }
+    val mySnaps = sorted.filter { it.toUser == friendId }.groupBy { LocalDate.parse(it.day) }
+    val theirSnaps = sorted.filter { it.fromUser == friendId }.groupBy { LocalDate.parse(it.day) }
+    val days = (mine.keys + theirs.keys + mySnaps.keys + theirSnaps.keys).sortedDescending()
     // Days in a row I'd shared with them, counted oldest first.
     val run = mutableMapOf<LocalDate, Int>()
     mine.keys.sorted().forEach { d -> run[d] = (run[d.minusDays(1)] ?: 0) + 1 }
     return days.map { d ->
         val n = run[d] ?: 0
-        ChatDay(d, mine[d], theirs[d], n, n.takeIf { it in STREAK_MILESTONES })
+        ChatDay(
+            d, mine[d], theirs[d], n, n.takeIf { it in STREAK_MILESTONES && mine[d] != null },
+            theirSnaps = theirSnaps[d].orEmpty(), mySnaps = mySnaps[d].orEmpty(),
+        )
     }
 }
 
@@ -82,3 +93,22 @@ fun versusLine(day: ChatDay, friendFirstName: String): String? {
         else -> "$friendFirstName out-walked you by ${com.stepq.app.ui.onboarding.formatSteps(b - a)}"
     }
 }
+
+/** A snap's line under its title: "Tap to view", "Opened · 7:42 pm", "Delivered". */
+fun snapStatus(snap: Snap, mine: Boolean): String {
+    val opened = snap.openedAt?.let { clockTime(it) }
+    return when {
+        mine && opened != null -> "Opened · $opened"
+        mine -> "Delivered · ${clockTime(snap.createdAt) ?: ""}".trimEnd(' ', '·')
+        opened != null -> "Opened · $opened"
+        else -> "Tap to view"
+    }
+}
+
+/** "7:42 pm" in the phone's time zone, from a Postgres timestamp; null if it can't be read. */
+fun clockTime(timestamp: String): String? = runCatching {
+    java.time.OffsetDateTime.parse(timestamp.replace(' ', 'T'))
+        .atZoneSameInstant(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+        .lowercase()
+}.getOrNull()
