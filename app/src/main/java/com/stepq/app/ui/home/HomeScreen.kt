@@ -67,9 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stepq.app.R
-import com.stepq.app.ui.components.StepqAvatar
 import com.stepq.app.ui.components.StepqButton
-import com.stepq.app.ui.components.StepqTextLink
 import com.stepq.app.ui.onboarding.formatSteps
 import com.stepq.app.ui.theme.StepqColors
 import com.stepq.app.ui.theme.StepqDimens
@@ -138,17 +136,8 @@ fun HomeScreen(
             Spacer(Modifier.height(20.dp))
             Column(Modifier.appear(2)) { WeekPager(state) }
             Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Friends today", style = StepqType.Subheading, color = StepqColors.Ink, modifier = Modifier.weight(1f))
-                StepqTextLink(if (state.hasFriends) "See all" else "Add friends", onSeeAllFriends)
-            }
-            if (!state.hasFriends) {
-                Text(
-                    "Add friends to see their steps today next to yours.",
-                    style = StepqType.Small, color = StepqColors.Muted, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            state.friends.forEachIndexed { i, f -> Box(Modifier.appear(3 + i)) { FriendLine(f) } }
+            // Ad banners where "Friends today" used to be; friends' steps live on the Friends tab.
+            Box(Modifier.appear(3)) { AdCarousel(homeAdBanners) }
             Spacer(Modifier.height(16.dp))
         }
         state.toast?.let { message ->
@@ -571,25 +560,6 @@ private fun WeekBars(week: List<Int?>, goal: Int, isCurrentWeek: Boolean = true)
 }
 
 private val dayNames = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-
-@Composable
-private fun FriendLine(row: FriendRow) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(StepqDimens.RadiusS))
-            .background(if (row.isMe) StepqColors.Mint else StepqColors.White)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(row.rank.toString(), style = StepqType.BodyStrong, color = StepqColors.Muted, modifier = Modifier.width(24.dp))
-        StepqAvatar(row.avatar, 34.dp)
-        Text(row.name, style = StepqType.BodyStrong, color = StepqColors.Ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
-        if (row.streak > 0) StreakChip(row.streak, Modifier.padding(end = 10.dp))
-        Text(formatSteps(row.steps), style = StepqType.NumberM, color = StepqColors.Ink)
-    }
-}
 
 /** My streak with one friend: the runner and the days in a row. */
 @Composable
