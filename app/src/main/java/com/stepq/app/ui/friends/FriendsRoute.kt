@@ -59,6 +59,15 @@ fun FriendsRoute(
         }
     }
 
+    // A tapped profile link: show that person as soon as the friends list has loaded.
+    val linked by ProfileLink.pending.collectAsState()
+    LaunchedEffect(linked, state.data != null) {
+        val name = linked ?: return@LaunchedEffect
+        section = FriendsSection.Friends
+        adding = false
+        if (state.data != null) vm.search(name)
+    }
+
     val qruns = qrunsRepo?.let { QRunSection(it, section == FriendsSection.QRun) }
     val community = communityRepo?.let { CommunitySection(it, section == FriendsSection.Community) }
 
@@ -158,6 +167,19 @@ fun FriendsRoute(
                 }
             }
         }
+        }
+        linked?.let { name ->
+            SharedProfileSheet(
+                username = name,
+                result = state.search,
+                onRequest = vm::sendRequest,
+                onAccept = vm::accept,
+                onRetry = { vm.search(name) },
+                onDismiss = {
+                    ProfileLink.pending.value = null
+                    vm.clearSearch()
+                },
+            )
         }
         state.toast?.let { message ->
             LaunchedEffect(message) {

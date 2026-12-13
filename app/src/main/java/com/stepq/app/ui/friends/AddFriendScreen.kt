@@ -123,12 +123,12 @@ fun AddFriendScreen(
                 }
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    "Your username is @$myUsername. Friends can search for it, or you can send them an invite.",
+                    "Your username is @$myUsername. Share your profile link and friends can add you in one tap.",
                     style = StepqType.Small,
                     color = StepqColors.Muted,
                 )
                 Spacer(Modifier.height(12.dp))
-                StepqButton("Invite friends to StepQ", onInvite, style = com.stepq.app.ui.components.StepqButtonStyle.Outline)
+                StepqButton("Share my profile", onInvite, style = com.stepq.app.ui.components.StepqButtonStyle.Outline)
                 Spacer(Modifier.height(24.dp))
             }
         }

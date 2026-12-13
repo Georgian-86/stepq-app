@@ -402,6 +402,16 @@ class ScreenshotTest {
         com.stepq.app.ui.friends.FriendOptionsSheet(friendsData.board.first { !it.isMe }.person, isFriend = true, {}, {}, {})
     }
 
+    @Test fun a13SharedProfile() = snap("A13-shared-profile") {
+        friends(com.stepq.app.ui.friends.FriendsUiState(loading = false, data = friendsData))
+        val person = com.stepq.app.data.PersonSummary("x", "Meera Iyer", "meera.walks", AvatarConfig())
+        com.stepq.app.ui.friends.SharedProfileSheet(
+            "meera.walks",
+            com.stepq.app.ui.friends.SearchResult.Found(person, com.stepq.app.ui.friends.Relation.None),
+            {}, {}, {}, {},
+        )
+    }
+
     @Test fun a14ReminderSent() = snap("A14-reminder-sent") {
         friends(
             com.stepq.app.ui.friends.FriendsUiState(

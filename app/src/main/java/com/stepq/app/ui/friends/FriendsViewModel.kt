@@ -187,7 +187,14 @@ class FriendsViewModel(private val repo: FriendsRepository) : ViewModel() {
         viewModelScope.launch {
             repo.accept(data.me.id, person.id)
                 .onSuccess {
-                    _state.update { it.copy(toast = "You and ${person.displayName.firstName()} are friends now.") }
+                    _state.update {
+                        it.copy(
+                            toast = "You and ${person.displayName.firstName()} are friends now.",
+                            search = (it.search as? SearchResult.Found)
+                                ?.takeIf { f -> f.person.id == person.id }
+                                ?.copy(relation = Relation.Friend) ?: it.search,
+                        )
+                    }
                     refresh()
                 }
                 .onFailure { _state.update { it.copy(toast = "Couldn't accept. Try again.") } }

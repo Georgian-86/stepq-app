@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
         enableEdgeToEdge()
         handleAuthLink(intent)
         handlePushTap(intent)
+        handleProfileLink(intent)
         com.stepq.app.data.RazorpayCheckout.preload(this)
         val app = application as StepqApplication
         val lastCrash = CrashLog.read(this)
@@ -94,6 +95,15 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
         setIntent(intent)
         handleAuthLink(intent)
         handlePushTap(intent)
+        handleProfileLink(intent)
+    }
+
+    /** stepq.in/u/<username>, a shared profile: the Friends tab opens on that person. */
+    private fun handleProfileLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        com.stepq.app.ui.friends.ProfileLink.usernameFrom(intent.dataString)?.let {
+            com.stepq.app.ui.friends.ProfileLink.pending.value = it
+        }
     }
 
     /** stepq://auth-callback from a confirmation, email-change or password-reset email: Supabase signs the user in. */
@@ -106,7 +116,7 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
     }
 
     private fun handleAuthLink(intent: Intent?) {
-        if (intent?.data?.scheme != Supabase.DEEPLINK_SCHEME) return
+        if (intent?.data?.scheme != Supabase.DEEPLINK_SCHEME || intent.data?.host != Supabase.DEEPLINK_HOST) return
         val url = intent.dataString
         Supabase.client?.handleDeeplinks(intent, { session ->
             com.stepq.app.data.PasswordRecovery.linkOpened(url, session.type)
