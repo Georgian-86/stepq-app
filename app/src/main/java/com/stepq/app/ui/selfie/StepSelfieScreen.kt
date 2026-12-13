@@ -54,6 +54,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FlashOff
@@ -141,6 +142,10 @@ fun StepSelfieScreen(onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var streakKept by remember { mutableStateOf(false) }
+    // Snapped from a streak chat: the finished picture while Send to is open, and its state.
+    var snapJpeg by remember { mutableStateOf<ByteArray?>(null) }
+    var sendingSnap by remember { mutableStateOf(false) }
+    var snapError by remember { mutableStateOf<String?>(null) }
     // A photo picked from the gallery can be shared to other apps, but not posted to Community.
     var fromGallery by remember { mutableStateOf(false) }
     val capture = remember { mutableStateOf<ImageCapture?>(null) }
@@ -298,6 +303,19 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                     )
                 }
             } else {
+                // From a streak chat: send it in StepQ as a snap, to this friend and anyone else.
+                val chatFriend = StepSelfie.friend
+                if (chatFriend != null && StepSelfie.snapSender != null) {
+                    SendToButton(busy) {
+                        busy = true
+                        scope.launch {
+                            snapJpeg = runCatching { jpegBytes(layer.toImageBitmap()) }.getOrNull()
+                            busy = false
+                            if (snapJpeg == null) message = "Couldn't make the picture. Try again."
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
                 val poster = StepSelfie.poster
                 val canPost = poster != null && !fromGallery && StepSelfie.friend == null
                 ShareTargets(
@@ -372,6 +390,60 @@ fun StepSelfieScreen(onClose: () -> Unit) {
                 )
             }
         }
+        // Send to (A12h): who gets the snap.
+        val chatFriend = StepSelfie.friend
+        val jpeg = snapJpeg
+        val sender = StepSelfie.snapSender
+        if (jpeg != null && chatFriend != null && sender != null) {
+            val everyone = chatFriend.everyone.ifEmpty {
+                listOf(SnapFriend(chatFriend.id, chatFriend.name, com.stepq.app.data.AvatarConfig(), chatFriend.streak, endsTonight = false))
+            }
+            SnapSendTo(
+                friends = everyone,
+                chatFriendId = chatFriend.id,
+                sending = sendingSnap,
+                error = snapError,
+                onBack = {
+                    snapJpeg = null
+                    snapError = null
+                },
+            ) { ids ->
+                sendingSnap = true
+                snapError = null
+                scope.launch {
+                    val result = sender(jpeg, ids)
+                    sendingSnap = false
+                    result
+                        .onSuccess { n ->
+                            val names = everyone.filter { it.id in ids }.map { it.name }
+                            StepSelfie.snapDelivered(if (n > 0) "Snap sent to ${namesLine(names)}" else "None of them could get it. Check they're still your friends.")
+                            chatFriend.onSnapSent()
+                            onClose()
+                        }
+                        .onFailure { snapError = "Couldn't send the snap. Check your connection and try again." }
+                }
+            }
+        }
+    }
+}
+
+/** The big "Send to" pill on a snap from a streak chat, Snapchat style. */
+@Composable
+private fun SendToButton(busy: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(StepqColors.Leaf)
+            .clickable(enabled = !busy, role = Role.Button, onClickLabel = "Send to friends", onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text("Send to", style = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 16.sp, color = Color.White))
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
