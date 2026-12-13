@@ -69,6 +69,22 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="stepq" android:host="auth-callback" />
             </intent-filter>
+            <!-- A shared profile link (stepq.in/u/<username>) opens that person in the app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="stepq.in" />
+                <data android:host="www.stepq.in" />
+                <data android:pathPrefix="/u/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stepq" android:host="u" />
+            </intent-filter>
             <!-- Health Connect asks the app to explain why it wants the data. -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />

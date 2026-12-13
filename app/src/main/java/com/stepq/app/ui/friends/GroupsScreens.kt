@@ -435,7 +435,6 @@ fun shareText(context: Context, text: String) {
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-fun appInviteText(username: String?): String =
-    "Walk with me on StepQ. Get the app at https://stepq.in" + (username?.let { " and add me: @$it" } ?: "")
+fun appInviteText(username: String?): String = profileShareText(username)
 
 fun groupInvite(group: GroupToday) = groupInviteText(group.group.name, group.group.inviteCode)

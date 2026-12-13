@@ -164,6 +164,10 @@ fun ProfileRoute(repo: ProfileRepository, auth: AuthRepository?) {
             else -> ProfileScreen(state, source, plan) { action ->
                 when (action) {
                     ProfileAction.EditProfile -> go("edit")
+                    ProfileAction.ShareProfile -> com.stepq.app.ui.friends.shareText(
+                        context,
+                        com.stepq.app.ui.friends.profileShareText(state.profile?.username),
+                    )
                     ProfileAction.Account -> go("account")
                     ProfileAction.Goal -> page = "goal"
                     ProfileAction.ConnectedApps -> page = "connect"

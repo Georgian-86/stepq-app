@@ -76,6 +76,11 @@ fun MainShell(
             com.stepq.app.push.PushRoute.pending.value = null
         }
     }
+    // A tapped profile link (stepq.in/u/<username>): the Friends tab shows that person.
+    val profileLink by com.stepq.app.ui.friends.ProfileLink.pending.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(profileLink) {
+        if (profileLink != null) tab = Tab.Friends
+    }
     // Back from Recents after a long time: the sign-in token has expired. Show the tab's skeleton
     // until it's refreshed, so the screens don't load as "signed out" and show errors.
     val client = com.stepq.app.data.Supabase.client

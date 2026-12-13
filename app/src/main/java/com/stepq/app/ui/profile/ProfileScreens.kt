@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TrackChanges
@@ -66,7 +67,7 @@ import com.stepq.app.ui.theme.StepqDimens
 import com.stepq.app.ui.theme.StepqType
 
 /** What a Profile row opens. */
-enum class ProfileAction { EditProfile, Account, Goal, ConnectedApps, Notifications, Privacy, Help, LogOut, Pro, Insights, Retry }
+enum class ProfileAction { EditProfile, ShareProfile, Account, Goal, ConnectedApps, Notifications, Privacy, Help, LogOut, Pro, Insights, Retry }
 
 /** A26 Profile. */
 @Composable
@@ -126,6 +127,7 @@ fun ProfileScreen(state: ProfileUiState, stepSource: String, plan: com.stepq.app
             }
             Spacer(Modifier.height(12.dp))
             Item(Icons.Outlined.Edit, "Edit profile") { onAction(ProfileAction.EditProfile) }
+            Item(Icons.Outlined.Share, "Share my profile") { onAction(ProfileAction.ShareProfile) }
             Item(Icons.Outlined.ManageAccounts, "Account") { onAction(ProfileAction.Account) }
             Item(Icons.Outlined.Insights, "Insights") { onAction(ProfileAction.Insights) }
             Item(Icons.Outlined.TrackChanges, "Daily goal") { onAction(ProfileAction.Goal) }
