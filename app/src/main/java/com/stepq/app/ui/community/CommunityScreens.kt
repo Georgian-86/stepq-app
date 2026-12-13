@@ -551,7 +551,7 @@ fun ComposeScreen(
 
 /** Fills as the post nears 500 characters; shows what's left in the last 50. */
 @Composable
-private fun CharacterRing(length: Int) {
+internal fun CharacterRing(length: Int) {
     val max = CommunityRepository.MAX_LENGTH
     val left = max - length
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -672,7 +672,7 @@ private fun SheetRow(icon: ImageVector, label: String, danger: Boolean = false, 
 
 /** "2 of 3 posts left this month" on a limited plan; null when posting is unlimited. */
 @Composable
-private fun postsLeftLine(): String? {
+internal fun postsLeftLine(): String? {
     val plan by com.stepq.app.data.Pro.plan.collectAsState()
     val p = plan ?: return null
     if (p.feature(com.stepq.app.data.MyPlan.F.COMMUNITY_POSTS) == null) return null

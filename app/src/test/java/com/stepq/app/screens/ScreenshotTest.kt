@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -261,6 +262,27 @@ class ScreenshotTest {
             )
         }
     }
+    /** A stand-in for a camera picture: a soft gradient the size of a phone screen. */
+    private fun samplePicture(): androidx.compose.ui.graphics.ImageBitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(390, 844, android.graphics.Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 390f, 844f, 0xFF8DA39A.toInt(), 0xFF2F5A43.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        }
+        android.graphics.Canvas(bmp).drawRect(0f, 0f, 390f, 844f, paint)
+        return bmp.asImageBitmap()
+    }
+    private fun snapCaption(name: String, posting: Boolean, error: String?) = snap(name) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF8DA39A), androidx.compose.ui.graphics.Color(0xFF4A5B53))),
+            ),
+        ) {
+            com.stepq.app.ui.selfie.SelfieStickerLayer(com.stepq.app.ui.selfie.SelfieSticker.Classic, com.stepq.app.ui.selfie.SampleStats)
+            com.stepq.app.ui.selfie.CommunityPostSheet(samplePicture(), posting = posting, error = error, onPost = {}, onCancel = {})
+        }
+    }
+    @Test fun s7CommunityCaption() = snapCaption("S7-community-caption", posting = false, error = null)
+    @Test fun s7bCommunityCaptionError() = snapCaption("S7b-community-caption-error", posting = false, error = "You're posting a lot. Try again in a few minutes.")
     @Test fun s1SelfieClassic() = snapSelfie("S1-selfie-classic", com.stepq.app.ui.selfie.SelfieSticker.Classic)
     @Test fun s2SelfieRing() = snapSelfie("S2-selfie-ring", com.stepq.app.ui.selfie.SelfieSticker.Ring)
     @Test fun s3SelfiePass() = snapSelfie("S3-selfie-pass", com.stepq.app.ui.selfie.SelfieSticker.Pass)
