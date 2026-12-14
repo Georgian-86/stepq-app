@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.runtime.setValue
@@ -186,9 +185,7 @@ private fun Header(state: HomeUiState) {
             )
         }
         // No overall streak here: streaks are per friend, shown next to each friend below.
-        // The camera and the score are the same height and shape, so they read as a pair.
-        SelfieButton()
-        Spacer(Modifier.width(8.dp))
+        // The camera lives in the middle of the tab bar now (A12g), not up here.
         ScoreBadge(state.score)
     }
 }
@@ -335,22 +332,6 @@ internal fun ShareSheet(state: HomeUiState, preselected: Set<String>? = null, on
             enabled = picked.isNotEmpty(),
             loading = state.sharing,
         )
-    }
-}
-
-/** Opens the step selfie camera: a photo with today's steps on a sticker, to share anywhere. */
-@Composable
-private fun SelfieButton() {
-    Box(
-        Modifier
-            .size(HeaderChipHeight)
-            .clip(CircleShape)
-            .background(StepqColors.MangoSoft)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Step selfie") { com.stepq.app.ui.selfie.StepSelfie.show() }
-            .semantics { contentDescription = "Take a step selfie" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.Deep, modifier = Modifier.size(18.dp))
     }
 }
 

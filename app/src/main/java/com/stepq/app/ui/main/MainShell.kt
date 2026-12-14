@@ -17,6 +17,13 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -52,7 +59,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     Profile("Profile", Icons.Outlined.Person),
 }
 
-/** The four-tab shell from A12/A13/A22/A26. Friends, Challenges and Profile land in later PRs. */
+/** The tab shell from A12/A13/A22/A26: four tabs with the camera raised in the middle (A12g). */
 @Composable
 fun MainShell(
     auth: AuthRepository?,
@@ -106,26 +113,7 @@ fun MainShell(
         containerColor = StepqColors.White,
         bottomBar = {
             // A full-screen page (a streak chat) hides the tab bar.
-            if (!com.stepq.app.ui.components.FullScreen.active) Column {
-                HorizontalDivider(color = StepqColors.Line)
-                NavigationBar(containerColor = StepqColors.White, tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = { tab = t },
-                            icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label, style = StepqType.Small) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = StepqColors.Deep,
-                                selectedTextColor = StepqColors.Deep,
-                                unselectedIconColor = StepqColors.Muted,
-                                unselectedTextColor = StepqColors.Muted,
-                                indicatorColor = StepqColors.Mint,
-                            ),
-                        )
-                    }
-                }
-            }
+            if (!com.stepq.app.ui.components.FullScreen.active) StepqTabBar(tab, onSelect = { tab = it })
         },
     ) { padding ->
         // Pages inside a tab pad for the status bar themselves; consuming the shell's padding stops it being added twice.
@@ -189,6 +177,66 @@ fun MainShell(
         if (com.stepq.app.ui.components.ProSheets.openHub) tab = Tab.Profile
     }
 }
+
+/**
+ * The bottom menu: Home, Friends, the camera, Challenges and Profile (A12g). The camera isn't a
+ * tab: it opens the step selfie camera over whatever tab is showing.
+ */
+@Composable
+fun StepqTabBar(selected: Tab, onSelect: (Tab) -> Unit, onCamera: () -> Unit = { com.stepq.app.ui.selfie.StepSelfie.show() }) {
+    androidx.compose.foundation.layout.Box {
+        Column {
+            HorizontalDivider(color = StepqColors.Line)
+            NavigationBar(containerColor = StepqColors.White, tonalElevation = 0.dp) {
+                Tab.entries.forEachIndexed { i, t ->
+                    // The camera takes the middle slot, between Friends and Challenges.
+                    if (i == Tab.entries.size / 2) Spacer(Modifier.weight(1f))
+                    NavigationBarItem(
+                        selected = selected == t,
+                        onClick = { onSelect(t) },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label, style = StepqType.Small) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = StepqColors.Deep,
+                            selectedTextColor = StepqColors.Deep,
+                            unselectedIconColor = StepqColors.Muted,
+                            unselectedTextColor = StepqColors.Muted,
+                            indicatorColor = StepqColors.Mint,
+                        ),
+                    )
+                }
+            }
+        }
+        // Raised so it sits 20dp above the bar's top edge, like the Figma frame.
+        CameraTabButton(onCamera, Modifier.align(Alignment.TopCenter).offset(y = (-20).dp))
+    }
+}
+
+/**
+ * The raised green camera in the middle of the tab bar (A12g). It opens the step selfie camera,
+ * which used to sit at the top of Home. It has no label: the icon says what it does.
+ */
+@Composable
+private fun CameraTabButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Box(
+        modifier
+            .size(64.dp)
+            .cameraShadow()
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(StepqColors.White)
+            .padding(4.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(StepqColors.Deep)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open the camera", onClick = onClick)
+            .semantics { contentDescription = "Camera" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = StepqColors.White, modifier = Modifier.size(26.dp))
+    }
+}
+
+private fun Modifier.cameraShadow(): Modifier =
+    this.shadow(10.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = StepqColors.Deep, spotColor = StepqColors.Deep)
 
 private fun mutableTabState() = androidx.compose.runtime.mutableStateOf(Tab.Home)
 
