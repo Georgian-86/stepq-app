@@ -80,15 +80,18 @@ final class HealthSync {
         let end = Date()
         guard let start = cal.date(byAdding: .day, value: -(count - 1), to: cal.startOfDay(for: end)) else { return [] }
         async let steps = sums(.stepCount, .count(), start, end)
-        async let distance = sums(.distanceWalkingRunning, .meter(), start, end)
         async let energy = sums(.activeEnergyBurned, .kilocalorie(), start, end)
         async let exercise = sums(.appleExerciseTime, .minute(), start, end)
-        let (s, d, e, x) = await (steps, distance, energy, exercise)
+        let (s, e, x) = await (steps, energy, exercise)
         var out: [HealthDay] = []
         var day = start
         while day <= end {
             let key = isoDay(day)
-            out.append(HealthDay(day: key, steps: Int(s[key] ?? 0), distanceM: Int(d[key] ?? 0),
+            let stepCount = Int(s[key] ?? 0)
+            // Distance comes from steps at one stride for everyone (METERS_PER_STEP in the shared
+            // code), not Apple Health's distanceWalkingRunning, so the same steps show the same km
+            // on Android and iOS and on the friends leaderboard.
+            out.append(HealthDay(day: key, steps: stepCount, distanceM: Int(Double(max(stepCount, 0)) * 0.762),
                                  activeMinutes: Int(x[key] ?? 0), calories: Int(e[key] ?? 0)))
             guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
             day = next

@@ -106,8 +106,9 @@ class LaunchPolishTest {
         assertEquals(7, i.goalDays)
         assertEquals(7, i.goalStreak)
         assertEquals(DayOfWeek.SATURDAY, i.strongestDay)
-        assertEquals(42.0, i.km, 0.01)
-        assertEquals("a half marathon", i.landmark?.first?.name)
+        // Distance comes from steps (60,000 at 0.762 m), not the stored distance_m.
+        assertEquals(45.72, i.km, 0.01)
+        assertEquals("a marathon", i.landmark?.first?.name)
         assertEquals(60000, i.bestWeek)
         assertTrue(coachLine(i, 8000).startsWith("You've hit your goal 7 days running"))
     }

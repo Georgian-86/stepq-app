@@ -62,7 +62,7 @@ fun insights(history: List<HistoryDay>, goal: Int, span: Int, today: LocalDate):
     val prev = prevDays.mapNotNull { byDay[it] }
     val goalOf = { d: HistoryDay -> d.goal ?: goal }
     val total = current.sumOf { it.steps }
-    val km = current.sumOf { it.distanceM } / 1000.0
+    val km = com.stepq.app.data.stepsToKm(current.sumOf { it.steps })
 
     // Best rolling 7 days within the range.
     var bestWeek = 0

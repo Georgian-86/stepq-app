@@ -55,5 +55,18 @@ fun parseBirthdate(digits: String, today: LocalDate = Dates.today()): LocalDate?
     return date
 }
 
-/** A09: "about 6.1 km" for 8,000 steps, at 0.762 m a step. */
-fun stepsToKm(steps: Int): Double = steps * 0.000762
+/**
+ * One stride for everyone: 0.762 m a step (A09: "about 6.1 km" for 8,000 steps).
+ *
+ * Distance is always worked out from steps with this, on Android and iOS, for the phone's
+ * step counter and for Health Connect / Apple Health alike. Health apps measure distance
+ * differently (GPS on a run, a watch's stride model, a phone's own estimate, or nothing),
+ * so the same steps could show very different km side by side on the leaderboard.
+ */
+const val METERS_PER_STEP = 0.762
+
+/** A09: "about 6.1 km" for 8,000 steps. */
+fun stepsToKm(steps: Int): Double = steps * METERS_PER_STEP / 1000
+
+/** Whole metres walked for [steps], the number stored in daily_steps.distance_m. */
+fun stepsToMeters(steps: Int): Int = (steps.coerceAtLeast(0) * METERS_PER_STEP).toInt()

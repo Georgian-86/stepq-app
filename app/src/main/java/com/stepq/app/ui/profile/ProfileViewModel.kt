@@ -38,7 +38,7 @@ data class ProfileUiState(
 /** [score] comes from Postgres; before the Nov 20 migration it falls back to goal days. */
 fun profileStats(days: List<DailySteps>, goal: Int, score: Int? = null): ProfileStats = ProfileStats(
     bestDay = days.maxOfOrNull { it.steps } ?: 0,
-    kmSoFar = days.sumOf { it.distanceM } / 1000,
+    kmSoFar = com.stepq.app.data.stepsToMeters(days.sumOf { it.steps }) / 1000,
     score = score ?: com.stepq.app.data.goalDays(days, goal),
 )
 

@@ -3,7 +3,6 @@ package com.stepq.app.health
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
-import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.aggregate.AggregationResult
@@ -11,7 +10,7 @@ import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.stepq.app.data.DailySteps
-import com.stepq.app.data.stepsToKm
+import com.stepq.app.data.stepsToMeters
 import com.stepq.app.ui.home.estimatedActiveMinutes
 import java.time.LocalDate
 import java.time.Period
@@ -51,7 +50,7 @@ class StepsReader(private val context: Context) {
                 userId = userId,
                 day = day,
                 steps = steps.coerceIn(0, 200_000),
-                distanceM = (stepsToKm(steps) * 1000).toInt(),
+                distanceM = stepsToMeters(steps.coerceIn(0, 200_000)),
                 // Rough walking estimate; Health Connect gives real numbers when connected.
                 calories = (steps * KCAL_PER_STEP).toInt(),
                 // Estimate at a walking pace; Health Connect gives measured minutes.
@@ -74,7 +73,6 @@ class StepsReader(private val context: Context) {
         val windows = HealthWindows.of(today, days, since, accounts.sessions(userId))
         val metrics = setOf(
             StepsRecord.COUNT_TOTAL,
-            DistanceRecord.DISTANCE_TOTAL,
             ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
             ExerciseSessionRecord.EXERCISE_DURATION_TOTAL,
         )
@@ -94,11 +92,13 @@ class StepsReader(private val context: Context) {
         }
         // A day can have several pieces (signed out and back in): add them up.
         return rows.groupBy { it.day }.map { (day, parts) ->
+            val steps = parts.sumOf { it.steps }.coerceIn(0, 200_000)
             DailySteps(
                 userId = userId,
                 day = day,
-                steps = parts.sumOf { it.steps }.coerceIn(0, 200_000),
-                distanceM = parts.sumOf { it.distanceM },
+                steps = steps,
+                // From steps, not Health Connect's DistanceRecord: see METERS_PER_STEP.
+                distanceM = stepsToMeters(steps),
                 calories = parts.sumOf { it.calories },
                 activeMinutes = parts.sumOf { it.activeMinutes }.coerceIn(0, 1440),
             )
@@ -109,7 +109,6 @@ class StepsReader(private val context: Context) {
         userId = userId,
         day = day,
         steps = (r[StepsRecord.COUNT_TOTAL] ?: 0L).toInt().coerceIn(0, 200_000),
-        distanceM = (r[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0).toInt(),
         calories = (r[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0).toInt(),
         activeMinutes = (r[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes() ?: 0L)
             .toInt().coerceIn(0, 1440),

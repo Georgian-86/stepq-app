@@ -77,7 +77,7 @@ class GroupsRepository(private val client: SupabaseClient?, private val profiles
                 val rows = byGroup[g.id].orEmpty().mapNotNull { m ->
                     val p = people[m.userId] ?: return@mapNotNull null
                     val d = days[p.id]
-                    FriendToday(p, d?.steps ?: 0, d?.distanceM ?: 0, isMe = p.id == me.id, score = scores?.let { it[p.id] ?: 0 })
+                    FriendToday(p, d?.steps ?: 0, com.stepq.app.data.stepsToMeters(d?.steps ?: 0), isMe = p.id == me.id, score = scores?.let { it[p.id] ?: 0 })
                 }.sortedWith(compareByDescending<FriendToday> { it.steps }.thenBy { it.person.displayName })
                 GroupToday(g, rows)
             }.sortedByDescending { it.totalSteps },

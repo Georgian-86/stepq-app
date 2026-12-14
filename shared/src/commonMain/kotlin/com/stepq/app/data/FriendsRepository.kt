@@ -90,7 +90,7 @@ class FriendsRepository(
         val mePerson = PersonSummary(me.id, me.displayName, me.username, me.avatar, me.dailyGoal)
         val board = (people + mePerson).map {
             val d = days[it.id]
-            FriendToday(it, d?.steps ?: 0, d?.distanceM ?: 0, isMe = it.id == me.id)
+            FriendToday(it, d?.steps ?: 0, stepsToMeters(d?.steps ?: 0), isMe = it.id == me.id)
         }.sortedWith(compareByDescending<FriendToday> { it.steps }.thenBy { it.person.displayName })
 
         // Names come from app.friend_requests() (migration 20261112000000). Without it the

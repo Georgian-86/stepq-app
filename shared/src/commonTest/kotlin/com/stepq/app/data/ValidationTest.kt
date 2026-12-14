@@ -59,4 +59,14 @@ class ValidationTest {
     @Test fun goalDistance() {
         assertTrue(abs(stepsToKm(8000) - 6.1) < 0.05)
     }
+
+    @Test fun sameStepsSameDistanceForEveryone() {
+        // The leaderboard from the bug report: km now follows steps, whatever app measured them.
+        assertEquals(9553, stepsToMeters(12538))
+        assertEquals(9260, stepsToMeters(12153))
+        assertEquals(7928, stepsToMeters(10405))
+        assertEquals(0, stepsToMeters(0))
+        assertEquals(0, stepsToMeters(-5))
+        assertTrue(stepsToMeters(12538) > stepsToMeters(12153))
+    }
 }

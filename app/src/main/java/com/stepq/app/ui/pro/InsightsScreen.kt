@@ -71,7 +71,7 @@ fun insightStats(history: List<HistoryDay>, fallbackGoal: Int, span: Int): Insig
         goalDays = history.count { it.steps >= (it.goal ?: fallbackGoal) },
         days = span,
         best = best?.steps ?: 0,
-        km = history.sumOf { it.distanceM } / 1000,
+        km = com.stepq.app.data.stepsToMeters(history.sumOf { it.steps }) / 1000,
         bestWeekday = weekday?.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()),
     )
 }
