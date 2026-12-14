@@ -85,6 +85,8 @@ fun HomeScreen(
     onShare: (Set<String>) -> Unit = {},
     onToastShown: () -> Unit = {},
     onOpenStreaks: () -> Unit = {},
+    banners: List<com.stepq.app.data.HomeBanner> = defaultHomeBanners,
+    onOpenBanner: (com.stepq.app.data.HomeBanner) -> Unit = {},
 ) {
     var sharing by remember { mutableStateOf(false) }
     val goalReached = !state.loading && state.goal > 0 && state.steps >= state.goal
@@ -137,7 +139,7 @@ fun HomeScreen(
             Column(Modifier.appear(2)) { WeekPager(state) }
             Spacer(Modifier.height(20.dp))
             // Ad banners where "Friends today" used to be; friends' steps live on the Friends tab.
-            Box(Modifier.appear(3)) { AdCarousel(homeAdBanners) }
+            Box(Modifier.appear(3)) { AdCarousel(banners, onOpenBanner) }
             Spacer(Modifier.height(16.dp))
         }
         state.toast?.let { message ->

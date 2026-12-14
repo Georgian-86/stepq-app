@@ -365,7 +365,7 @@ class ScreenshotTest {
                 Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White).padding(start = 20.dp, end = 48.dp, top = 12.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
             ) {
-                com.stepq.app.ui.home.homeAdBanners.forEach { com.stepq.app.ui.home.AdCard(it) {} }
+                com.stepq.app.ui.home.defaultHomeBanners.forEach { com.stepq.app.ui.home.AdCard(it) {} }
             }
         }
     }

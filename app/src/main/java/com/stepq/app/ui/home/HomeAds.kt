@@ -22,7 +22,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.LocalDrink
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -37,7 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalUriHandler
+import android.content.Context
+import com.stepq.app.data.HomeBanner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,48 +54,70 @@ import com.stepq.app.ui.theme.StepqColors
 import com.stepq.app.ui.theme.StepqDimens
 import com.stepq.app.ui.theme.StepqType
 
-/**
- * One banner on Home: StepQ's own for now, ads maybe later. [sponsor] is the small line above the title. [url] is where a tap goes; a banner without one
- * (the placeholders below) does nothing when tapped.
- */
-data class AdBanner(
-    val id: String,
-    val sponsor: String,
-    val title: String,
-    val subtitle: String,
-    val cta: String,
-    val background: Color,
-    val accent: Color,
-    val icon: ImageVector,
-    val url: String? = null,
+/** How a [HomeBanner] looks: its colour and icon names, drawn by the app. */
+internal data class BannerLook(val background: Color, val accent: Color, val icon: ImageVector)
+
+private val colors = mapOf(
+    "blue" to (Color(0xFFEAF2FF) to Color(0xFF1D4ED8)),
+    "teal" to (Color(0xFFE6F7F6) to Color(0xFF0F766E)),
+    "gold" to (Color(0xFFFFF3D6) to Color(0xFF8A5A00)),
+    "red" to (Color(0xFFFDE6E1) to Color(0xFFB8321C)),
+    "purple" to (Color(0xFFF3F0FC) to Color(0xFF5B3BA8)),
+    "green" to (Color(0xFFEEF6F0) to Color(0xFF0A7F3F)),
 )
 
-/**
- * The five banners Home shows. For now they're StepQ's own banners (no third-party ads);
- * edit them here, and give one a [AdBanner.url] to make a tap open it.
- */
-val homeAdBanners: List<AdBanner> = listOf(
-    AdBanner(
-        "challenge", "StepQ challenges", "Monthly challenge", "Climb the leaderboard with every walk.",
-        "Join now", Color(0xFFEAF2FF), Color(0xFF1D4ED8), Icons.Outlined.EmojiEvents,
-    ),
-    AdBanner(
-        "invite", "Better together", "Walk with friends", "Invite friends and start a streak together.",
-        "Invite", Color(0xFFE6F7F6), Color(0xFF0F766E), Icons.Outlined.GroupAdd,
-    ),
-    AdBanner(
-        "selfie", "Step selfie", "Show off your steps", "Snap a selfie with your steps on a sticker.",
-        "Try it", Color(0xFFFFF3D6), Color(0xFF8A5A00), Icons.Outlined.PhotoCamera,
-    ),
-    AdBanner(
-        "streaks", "Streaks", "Keep streaks alive", "Share your steps every day to keep them going.",
-        "Share", Color(0xFFFDE6E1), Color(0xFFB8321C), Icons.Outlined.LocalFireDepartment,
-    ),
-    AdBanner(
-        "10k", "Daily tip", "Walk 10K today", "A 20-minute walk after dinner gets you close.",
-        "Let's go", Color(0xFFF3F0FC), Color(0xFF5B3BA8), Icons.Outlined.DirectionsWalk,
-    ),
+private val icons = mapOf(
+    "trophy" to Icons.Outlined.EmojiEvents,
+    "friends" to Icons.Outlined.GroupAdd,
+    "camera" to Icons.Outlined.PhotoCamera,
+    "fire" to Icons.Outlined.LocalFireDepartment,
+    "walk" to Icons.Outlined.DirectionsWalk,
+    "run" to Icons.Outlined.DirectionsRun,
+    "heart" to Icons.Outlined.FavoriteBorder,
+    "gift" to Icons.Outlined.CardGiftcard,
+    "star" to Icons.Outlined.StarOutline,
+    "water" to Icons.Outlined.LocalDrink,
 )
+
+/** Unknown names (a newer admin panel, say) fall back to blue and the walker. */
+internal fun lookOf(b: HomeBanner): BannerLook {
+    val (bg, accent) = colors[b.color] ?: colors.getValue("blue")
+    return BannerLook(bg, accent, icons[b.icon] ?: Icons.Outlined.DirectionsWalk)
+}
+
+/**
+ * The banners the app shows until it has loaded the admin panel's ones (first launch with no
+ * connection, or before the banners migration is applied). Same as the migration's starting five.
+ */
+val defaultHomeBanners: List<HomeBanner> = listOf(
+    HomeBanner("b0000000-0000-4000-8000-000000000001", 1, "StepQ challenges", "Monthly challenge",
+        "Climb the leaderboard with every walk.", "Join now", "stepq://challenges", "blue", "trophy"),
+    HomeBanner("b0000000-0000-4000-8000-000000000002", 2, "Better together", "Walk with friends",
+        "Invite friends and start a streak together.", "Invite", "stepq://friends", "teal", "friends"),
+    HomeBanner("b0000000-0000-4000-8000-000000000003", 3, "Step selfie", "Show off your steps",
+        "Snap a selfie with your steps on a sticker.", "Try it", "stepq://selfie", "gold", "camera"),
+    HomeBanner("b0000000-0000-4000-8000-000000000004", 4, "Streaks", "Keep streaks alive",
+        "Share your steps every day to keep them going.", "Share", "stepq://streaks", "red", "fire"),
+    HomeBanner("b0000000-0000-4000-8000-000000000005", 5, "Daily tip", "Walk 10K today",
+        "A 20-minute walk after dinner gets you close.", "Let's go", null, "purple", "walk"),
+)
+
+/** The last banners loaded, so Home shows them at once next time. */
+object BannerCache {
+    private const val KEY = "home_banners"
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val serializer = kotlinx.serialization.builtins.ListSerializer(HomeBanner.serializer())
+
+    fun read(context: Context): List<HomeBanner>? = runCatching {
+        prefs(context).getString(KEY, null)?.let { json.decodeFromString(serializer, it) }
+    }.getOrNull()
+
+    fun write(context: Context, banners: List<HomeBanner>) {
+        runCatching { prefs(context).edit().putString(KEY, json.encodeToString(serializer, banners)).apply() }
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("stepq", Context.MODE_PRIVATE)
+}
 
 private const val AutoAdvanceMs = 4_000L
 
@@ -100,7 +128,7 @@ private const val AutoAdvanceMs = 4_000L
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AdCarousel(banners: List<AdBanner>, modifier: Modifier = Modifier) {
+fun AdCarousel(banners: List<HomeBanner>, onOpen: (HomeBanner) -> Unit, modifier: Modifier = Modifier) {
     if (banners.isEmpty()) return
     val pager = rememberPagerState(pageCount = { banners.size })
     val dragged by pager.interactionSource.collectIsDraggedAsState()
@@ -112,7 +140,6 @@ fun AdCarousel(banners: List<AdBanner>, modifier: Modifier = Modifier) {
             pager.animateScrollToPage((pager.currentPage + 1) % banners.size)
         }
     }
-    val uri = LocalUriHandler.current
     Column(modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pager,
@@ -122,7 +149,7 @@ fun AdCarousel(banners: List<AdBanner>, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
         ) { page ->
             val ad = banners[page]
-            AdCard(ad, onClick = { ad.url?.let { runCatching { uri.openUri(it) } } })
+            AdCard(ad, onClick = { onOpen(ad) })
         }
         Spacer(Modifier.height(10.dp))
         Row(
@@ -145,14 +172,15 @@ fun AdCarousel(banners: List<AdBanner>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun AdCard(ad: AdBanner, onClick: () -> Unit) {
+internal fun AdCard(ad: HomeBanner, onClick: () -> Unit) {
+    val look = lookOf(ad)
     Box(
         Modifier
             .fillMaxWidth()
             .height(148.dp)
             .clip(RoundedCornerShape(StepqDimens.RadiusM))
-            .background(ad.background)
-            .clickable(role = Role.Button, onClickLabel = ad.cta, onClick = onClick)
+            .background(look.background)
+            .clickable(enabled = ad.link != null, role = Role.Button, onClickLabel = ad.cta.ifBlank { null }, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "${ad.title}. ${ad.subtitle}" },
     ) {
         // Big soft circle with the product icon on the right, like a product shot.
@@ -162,21 +190,21 @@ internal fun AdCard(ad: AdBanner, onClick: () -> Unit) {
                 .align(Alignment.CenterEnd)
                 .offset(x = 24.dp)
                 .clip(CircleShape)
-                .background(ad.accent.copy(alpha = 0.12f)),
+                .background(look.accent.copy(alpha = 0.12f)),
         )
         Icon(
-            ad.icon,
+            look.icon,
             contentDescription = null,
-            tint = ad.accent,
+            tint = look.accent,
             modifier = Modifier.size(56.dp).align(Alignment.CenterEnd).offset(x = (-14).dp),
         )
         // Top to bottom: label, title, subtitle, button. The button always keeps its full
         // size at the bottom; if a big font or a narrow phone leaves less room, the subtitle
         // gives way (fewer lines, then an ellipsis) instead of the button being squashed.
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 92.dp, top = 12.dp, bottom = 12.dp)) {
-            Text(ad.sponsor, style = StepqType.Small, color = StepqColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (ad.label.isNotBlank()) Text(ad.label, style = StepqType.Small, color = StepqColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                ad.title, style = StepqType.Subheading, color = ad.accent,
+                ad.title, style = StepqType.Subheading, color = look.accent,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 2.dp)) {
@@ -185,11 +213,11 @@ internal fun AdCard(ad: AdBanner, onClick: () -> Unit) {
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(
+            if (ad.cta.isNotBlank()) Box(
                 Modifier
                     .height(32.dp)
                     .clip(CircleShape)
-                    .background(ad.accent)
+                    .background(look.accent)
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
