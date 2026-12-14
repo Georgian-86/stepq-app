@@ -156,3 +156,19 @@ enum class SelfieSticker(val label: String) {
     Piko("Piko"),
     Poster("Poster"),
 }
+
+/**
+ * Why a snap didn't send, in words. Before the snaps migration (20261213000000) is applied the
+ * `snaps` bucket and app.send_snap() don't exist yet, which is not a connection problem.
+ */
+fun snapErrorMessage(e: Throwable): String {
+    val text = generateSequence(e) { it.cause }.mapNotNull { it.message }.joinToString(" ").lowercase()
+    return when {
+        "bucket not found" in text || "send_snap" in text || "pgrst202" in text || "snaps" in text && "not found" in text ->
+            "Snaps aren't switched on yet. Ask the StepQ team to finish setting them up."
+        "photo can't be sent" in text -> "That photo can't be sent. Take it again."
+        "day can't be shared" in text -> "Today's steps can't be shared right now. Try again in a minute."
+        "sign in" in text || "jwt" in text -> "Sign in again to send snaps."
+        else -> "Couldn't send the snap. Check your connection and try again."
+    }
+}
