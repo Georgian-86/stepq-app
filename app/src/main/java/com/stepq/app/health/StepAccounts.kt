@@ -51,8 +51,69 @@ class StepAccounts(context: Context) {
 
     private val sources = context.applicationContext.getSharedPreferences("step_sources", Context.MODE_PRIVATE)
 
+    /**
+     * When each account was the one signed in on this phone: (start, end) in epoch ms, end null
+     * while it still is. Steps only count inside these, so time spent logged out, or with
+     * another account signed in, never goes to anyone.
+     */
+    private val sessions = context.applicationContext.getSharedPreferences("step_sessions", Context.MODE_PRIVATE)
+
+    /** [userId]'s signed-in periods on this phone, oldest first. */
+    fun sessions(userId: String): List<Pair<Long, Long?>> = parse(sessions.getString("$SESSION_PREFIX$userId", null))
+
+    /**
+     * [userId] is counting steps now. Ends any other account's period and starts one for
+     * [userId] if it wasn't already in one. Returns true when a new period started after an
+     * earlier one ended, so a running counter must start again from here. An account seen for
+     * the first time starts its first period at [startMs] (when it started counting here).
+     */
+    @Synchronized
+    fun activate(userId: String, startMs: Long, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val edit = sessions.edit()
+        for ((key, value) in sessions.all) {
+            if (!key.startsWith(SESSION_PREFIX) || key == "$SESSION_PREFIX$userId") continue
+            val closed = close(parse(value as? String), nowMs)
+            edit.putString(key, format(closed))
+        }
+        val mine = sessions(userId)
+        val restarted = mine.isNotEmpty() && mine.last().second != null
+        val updated = when {
+            mine.isEmpty() -> listOf(startMs to null)
+            restarted -> mine + (nowMs to null)
+            else -> mine
+        }
+        edit.putString("$SESSION_PREFIX$userId", format(updated.takeLast(MAX_SESSIONS))).apply()
+        return restarted
+    }
+
+    /** Nobody is signed in any more (log-out): every open period ends now. */
+    @Synchronized
+    fun deactivate(nowMs: Long = System.currentTimeMillis()) {
+        val edit = sessions.edit()
+        for ((key, value) in sessions.all) {
+            if (key.startsWith(SESSION_PREFIX)) edit.putString(key, format(close(parse(value as? String), nowMs)))
+        }
+        edit.apply()
+    }
+
     companion object {
         private const val HC_PREFIX = "hc_"
+        private const val SESSION_PREFIX = "s_"
+        private const val MAX_SESSIONS = 50
+
+        private fun close(list: List<Pair<Long, Long?>>, nowMs: Long) =
+            list.map { (a, b) -> a to (b ?: maxOf(a, nowMs)) }
+
+        private fun parse(raw: String?): List<Pair<Long, Long?>> =
+            raw.orEmpty().split(';').mapNotNull { e ->
+                val parts = e.split('-')
+                if (parts.size != 2) return@mapNotNull null
+                val a = parts[0].toLongOrNull() ?: return@mapNotNull null
+                a to parts[1].toLongOrNull()
+            }
+
+        private fun format(list: List<Pair<Long, Long?>>) =
+            list.joinToString(";") { (a, b) -> "$a-${b ?: ""}" }
 
         /** Adds [userId] to [known], counting from [nowMs]. Accounts already known keep their start. */
         fun claim(known: Map<String, Long>, userId: String, nowMs: Long): Map<String, Long> =
@@ -61,28 +122,55 @@ class StepAccounts(context: Context) {
 }
 
 /**
- * The Health Connect ranges to read for the last [days] days when the account only counts
- * from [sinceMs]: whole days from [wholeDaysFrom], plus [partial] for the day it started
- * (from the moment it started to midnight). Days before that are left out, so they read as 0.
+ * The Health Connect ranges to read for the last [days] days, given when the account was
+ * signed in on this phone ([sessions], end null for "still") and when it connected Health
+ * Connect ([sinceMs]). Whole days go in [wholeDays] (read a day at a time); the rest, parts of
+ * a day, in [partial]. Anything outside reads as 0.
  */
 data class HealthWindows(
-    val wholeDaysFrom: LocalDateTime?,
-    val end: LocalDateTime,
-    val partial: Pair<LocalDateTime, LocalDateTime>?,
+    val wholeDays: List<Pair<LocalDateTime, LocalDateTime>>,
+    val partial: List<Pair<LocalDateTime, LocalDateTime>>,
 ) {
     companion object {
-        fun of(today: LocalDate, days: Int, sinceMs: Long, zone: ZoneId = ZoneId.systemDefault()): HealthWindows {
+        fun of(
+            today: LocalDate,
+            days: Int,
+            sinceMs: Long,
+            sessions: List<Pair<Long, Long?>> = listOf(0L to null),
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): HealthWindows {
             val start = today.minusDays((days - 1).toLong()).atStartOfDay()
             val end = today.plusDays(1).atStartOfDay()
-            val since = Instant.ofEpochMilli(sinceMs).atZone(zone).toLocalDateTime()
-            if (!since.isAfter(start)) return HealthWindows(start, end, null)
-            if (!since.isBefore(end)) return HealthWindows(null, end, null)
-            val nextMidnight = since.toLocalDate().plusDays(1).atStartOfDay()
-            return HealthWindows(
-                wholeDaysFrom = nextMidnight.takeIf { it.isBefore(end) },
-                end = end,
-                partial = since to nextMidnight,
-            )
+            fun local(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDateTime()
+            // Each signed-in period, cut to the days asked for and to after the connection.
+            val ranges = sessions.mapNotNull { (a, b) ->
+                val from = maxOf(local(maxOf(a, sinceMs)), start)
+                val to = minOf(b?.let(::local) ?: end, end)
+                (from to to).takeIf { to.isAfter(from) }
+            }.sortedBy { it.first }
+            // Merge overlaps, so no step is read twice.
+            val merged = mutableListOf<Pair<LocalDateTime, LocalDateTime>>()
+            for (r in ranges) {
+                val last = merged.lastOrNull()
+                if (last != null && !r.first.isAfter(last.second)) merged[merged.size - 1] = last.first to maxOf(last.second, r.second)
+                else merged += r
+            }
+            val whole = mutableListOf<Pair<LocalDateTime, LocalDateTime>>()
+            val partial = mutableListOf<Pair<LocalDateTime, LocalDateTime>>()
+            for ((from, to) in merged) {
+                val firstMidnight = if (from == from.toLocalDate().atStartOfDay()) from else from.toLocalDate().plusDays(1).atStartOfDay()
+                val lastMidnight = to.toLocalDate().atStartOfDay()
+                if (!firstMidnight.isBefore(lastMidnight)) {
+                    // No whole day inside: at most two pieces, split at midnight.
+                    if (from.toLocalDate() == to.toLocalDate() || to == lastMidnight) partial += from to to
+                    else { partial += from to lastMidnight; partial += lastMidnight to to }
+                    continue
+                }
+                if (from.isBefore(firstMidnight)) partial += from to firstMidnight
+                whole += firstMidnight to lastMidnight
+                if (to.isAfter(lastMidnight)) partial += lastMidnight to to
+            }
+            return HealthWindows(whole, partial)
         }
     }
 }
