@@ -969,6 +969,31 @@ select pg_temp.expect((select count(*) from app.snaps) = 0, 'snap: others can''t
 select pg_temp.expect(not app.snap_visible('00000000-0000-0000-0000-0000000000d1/snap-1765600000000.jpg'), 'snap: others can''t see the photo');
 reset role;
 
+-- Home banners: members read the ones switched on; only admins add, edit, hide or delete.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect((select count(*) from app.home_banners) = 5, 'banners: member reads the 5 starting banners');
+select pg_temp.expect_error($$insert into app.home_banners (title) values ('Mine')$$, 'banners: member inserting a banner');
+select pg_temp.expect_error($$update app.home_banners set title = 'x'$$, 'banners: member editing a banner');
+select pg_temp.expect((select count(*) from app.home_banners) = 5 and not exists (select 1 from app.home_banners where title = 'x'), 'banners: member edit changed nothing');
+select pg_temp.expect_error($$select app.admin_save_banner(null, 9, '', 'Hack', '', '', null, 'blue', 'walk', true)$$, 'banners: member saving a banner');
+select pg_temp.expect_error($$select app.admin_delete_banner('b0000000-0000-4000-8000-000000000001')$$, 'banners: member deleting a banner');
+reset role;
+insert into stepq.admins values ('00000000-0000-0000-0000-0000000000ad', 'admin@test') on conflict do nothing;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad');
+select app.admin_save_banner('b0000000-0000-4000-8000-000000000002', 2, 'Better together', 'Walk with friends',
+  'Invite friends.', 'Invite', 'https://stepq.in/invite', 'teal', 'friends', false);
+select pg_temp.expect((select count(*) from app.home_banners) = 5, 'banners: admin still sees a hidden banner');
+select set_config('test.banner', app.admin_save_banner(null, 6, 'New', 'New banner', '', 'Go', 'stepq://challenges', 'green', 'star', true)::text, false);
+select pg_temp.expect_error($$select app.admin_save_banner(null, 7, '', 'Bad link', '', '', 'javascript:alert(1)', 'blue', 'walk', true)$$, 'banners: link must be https or an app screen');
+select pg_temp.expect_error($$select app.admin_save_banner(null, 7, '', 'Bad colour', '', '', null, 'pink', 'walk', true)$$, 'banners: unknown colour');
+select app.admin_delete_banner('b0000000-0000-4000-8000-000000000005');
+select pg_temp.expect((select count(*) from app.admin_log where action in ('add_banner', 'edit_banner', 'delete_banner')) = 3, 'banners: admin changes are logged');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect((select count(*) from app.home_banners) = 4, 'banners: member sees only switched-on banners');
+select pg_temp.expect(not exists (select 1 from app.home_banners where id = 'b0000000-0000-4000-8000-000000000002'), 'banners: hidden banner is hidden from members');
+reset role;
+
 select set_config('request.jwt.claims', '', false);
 set role anon;
 select pg_temp.expect_error('select * from app.profiles', 'anon reading profiles');
@@ -994,6 +1019,7 @@ select pg_temp.expect_error($$select * from app.store_subscriptions$$, 'anon rea
 select pg_temp.expect_error($$select app.text_is_allowed('x')$$, 'anon using the word filter');
 select pg_temp.expect_error($$select app.submit_support_request('help', 'hello there friends')$$, 'anon sending a help message');
 select pg_temp.expect_error($$select * from app.support_requests$$, 'anon reading help messages');
+select pg_temp.expect_error($$select * from app.home_banners$$, 'anon reading banners');
 reset role;
 
 \echo 'All RLS checks passed.'

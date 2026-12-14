@@ -149,6 +149,7 @@ fun MainShell(
                             friendsStart = com.stepq.app.ui.friends.FriendsSection.Streaks
                             tab = Tab.Friends
                         },
+                        onOpenChallenges = { tab = Tab.Challenges },
                     )
                 } else {
                     ComingSoon("Home", "Your steps, streak and friends today.")

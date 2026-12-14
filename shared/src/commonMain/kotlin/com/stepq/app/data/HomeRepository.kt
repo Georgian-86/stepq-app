@@ -71,6 +71,11 @@ class HomeRepository(private val client: SupabaseClient?, private val profiles: 
         }
     }
 
+    /** Home's banners that admins have switched on, in order (`app.home_banners`). */
+    suspend fun banners(): Result<List<HomeBanner>> = runCatching {
+        HomeBanners.active((client ?: throw NotConfiguredException()).postgrest)
+    }
+
     /** My StepQ score alone (after saving steps), or null before the migration. */
     suspend fun myScore(meId: String): Int? =
         client?.postgrest?.let { db -> StreakScore.scores(db, listOf(meId))?.let { it[meId] ?: 0 } }

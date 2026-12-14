@@ -136,3 +136,13 @@ How the app keeps its load on Supabase small:
   open.
 - **In the background** the phone reads its step counter every 15 minutes without the network,
   and checks for water reminders, step shares and friend requests every 30 minutes.
+
+## Home banners (`20261214000000_home_banners.sql`)
+
+The swipeable banners on the app's Home screen live in `app.home_banners`. Admins add, edit,
+reorder, switch off and delete them in the admin panel ("Home banners"), through
+`app.admin_save_banner` and `app.admin_delete_banner` (admins only, logged to `app.admin_log`).
+Members read only the banners that are switched on. A banner's link is a web page
+(`https://...`) or an app screen: `stepq://challenges`, `stepq://friends`, `stepq://streaks`,
+`stepq://selfie`. The migration adds the five banners the app shipped with; until it is run,
+the app shows those same five built in.
