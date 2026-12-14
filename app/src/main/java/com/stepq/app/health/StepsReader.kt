@@ -61,7 +61,8 @@ class StepsReader(private val context: Context) {
 
     /**
      * Health Connect holds everything walked on this phone, from before StepQ too. Only steps
-     * from the moment the account connected it count (see [StepAccounts]).
+     * from the moment the account connected it, and only while it was the account signed in
+     * here, count (see [StepAccounts]).
      */
     private suspend fun readHealthConnect(userId: String, today: LocalDate, days: Int): List<DailySteps> {
         val client = HealthConnectClient.getOrCreate(context)
@@ -69,7 +70,8 @@ class StepsReader(private val context: Context) {
         // with no phone ledger was already on Health Connect. Anyone else connects now.
         val alreadyReading = accounts.knows(userId) && !phone.hasLedger(userId)
         val since = maxOf(accounts.since(userId), accounts.healthConnectSince(userId, alreadyReading))
-        val windows = HealthWindows.of(today, days, since)
+        accounts.activate(userId, startMs = accounts.since(userId))
+        val windows = HealthWindows.of(today, days, since, accounts.sessions(userId))
         val metrics = setOf(
             StepsRecord.COUNT_TOTAL,
             DistanceRecord.DISTANCE_TOTAL,
@@ -77,20 +79,30 @@ class StepsReader(private val context: Context) {
             ExerciseSessionRecord.EXERCISE_DURATION_TOTAL,
         )
         val rows = mutableListOf<DailySteps>()
-        windows.partial?.let { (from, to) ->
+        for ((from, to) in windows.partial) {
             val r = client.aggregate(AggregateRequest(metrics, TimeRangeFilter.between(from, to)))
             rows += row(userId, from.toLocalDate().toString(), r)
         }
-        windows.wholeDaysFrom?.let { from ->
+        for ((from, to) in windows.wholeDays) {
             client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
                     metrics = metrics,
-                    timeRangeFilter = TimeRangeFilter.between(from, windows.end),
+                    timeRangeFilter = TimeRangeFilter.between(from, to),
                     timeRangeSlicer = Period.ofDays(1),
                 ),
             ).forEach { b -> rows += row(userId, b.startTime.toLocalDate().toString(), b.result) }
         }
-        return rows
+        // A day can have several pieces (signed out and back in): add them up.
+        return rows.groupBy { it.day }.map { (day, parts) ->
+            DailySteps(
+                userId = userId,
+                day = day,
+                steps = parts.sumOf { it.steps }.coerceIn(0, 200_000),
+                distanceM = parts.sumOf { it.distanceM },
+                calories = parts.sumOf { it.calories },
+                activeMinutes = parts.sumOf { it.activeMinutes }.coerceIn(0, 1440),
+            )
+        }
     }
 
     private fun row(userId: String, day: String, r: AggregationResult) = DailySteps(

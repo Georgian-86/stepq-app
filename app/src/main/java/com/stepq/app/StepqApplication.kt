@@ -54,10 +54,12 @@ class StepqApplication : Application() {
                 // Other people's photos shouldn't stay on the phone for whoever signs in next.
                 com.stepq.app.data.Pro.clearPhotoCache()
                 com.stepq.app.health.PhoneStepCounter(this).activeUser = null
+                com.stepq.app.health.StepAccounts(this).deactivate()
                 com.stepq.app.ui.home.HomeCache.clear(this)
             },
             beforeDelete = {
                 com.stepq.app.health.PhoneStepCounter(this).activeUser = null
+                com.stepq.app.health.StepAccounts(this).deactivate()
                 com.stepq.app.ui.home.HomeCache.clear(this)
                 // Stop any Pro subscription first, so a deleted account is never charged again.
                 com.stepq.app.data.Payments.cancelForAccountDeletion()

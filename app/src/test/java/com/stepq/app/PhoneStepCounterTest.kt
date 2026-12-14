@@ -123,6 +123,20 @@ class PhoneStepCounterTest {
         assertEquals(0L, accounts.healthConnectSince(FRIEND, alreadyReading = true, nowMs = 5_000L))
     }
 
+    /** Logged out, or another account on the phone: those steps go to nobody. */
+    @Test fun stepsWhileLoggedOutDontCount() {
+        addStepSensor()
+        shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        val counter = PhoneStepCounter(app)
+        counter.record(ME, 1_000, today)
+        assertEquals(1_000, counter.record(ME, 2_000, today)[today.toString()])
+        com.stepq.app.health.StepAccounts(app).deactivate()
+        // 3,000 steps walked while logged out, then signing back in.
+        assertEquals(1_000, counter.record(ME, 5_000, today)[today.toString()])
+        assertEquals(1_200, counter.record(ME, 5_200, today)[today.toString()])
+        assertEquals(2, com.stepq.app.health.StepAccounts(app).sessions(ME).size)
+    }
+
     private companion object {
         const val ME = "user-a"
         const val FRIEND = "user-b"

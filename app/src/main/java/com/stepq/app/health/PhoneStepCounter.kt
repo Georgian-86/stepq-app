@@ -68,7 +68,15 @@ class PhoneStepCounter(context: Context, private val accounts: StepAccounts = St
         // Tests pin [today]; keep the reading on that day if the clock says otherwise.
         val at = if (Instant.ofEpochMilli(now).atZone(zone).toLocalDate() == today) now
         else today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
-        val ledger = load(userId).record(counter, bootTime, at, zone, bootedToday, bootCount())
+        // Back after being logged out, or after another account used the phone: the counter
+        // kept running meanwhile, so start again from here instead of adding that gap.
+        val restarted = accounts.activate(userId, startMs = accounts.since(userId), nowMs = now)
+        val previous = load(userId)
+        val ledger = if (restarted && previous.lastValue != null) {
+            previous.copy(lastValue = counter, bootTimeMs = bootTime, lastAtMs = at, bootCount = bootCount() ?: previous.bootCount)
+        } else {
+            previous.record(counter, bootTime, at, zone, bootedToday, bootCount())
+        }
         save(userId, ledger)
         prefs.edit().putString(ACTIVE_USER, userId).apply()
         return ledger.days
