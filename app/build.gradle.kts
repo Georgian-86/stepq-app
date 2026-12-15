@@ -77,6 +77,9 @@ android {
             isShrinkResources = true
             signingConfigs.findByName("upload")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Put the native libraries' symbol tables in the bundle, so Play can read native
+            // crashes and ANRs (and stops warning that debug symbols are missing).
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
     }
     compileOptions {
