@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stepq.app.R
+import com.stepq.app.data.Analytics
 import com.stepq.app.data.AuthRepository
 import com.stepq.app.ui.components.StepqButton
 import com.stepq.app.ui.components.StepqButtonStyle
@@ -72,6 +73,7 @@ fun MainShell(
     community: com.stepq.app.data.CommunityRepository? = null,
 ) {
     var tab by rememberSaveable { mutableTabState() }
+    androidx.compose.runtime.LaunchedEffect(tab) { Analytics.tabSwitch(tab.name) }
     // Set when Home's streak card is tapped: the Friends tab opens on its Streaks section.
     var friendsStart by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.stepq.app.ui.friends.FriendsSection?>(null) }
     val scope = rememberCoroutineScope()
@@ -184,7 +186,7 @@ fun MainShell(
  * tab: it opens the step selfie camera over whatever tab is showing.
  */
 @Composable
-fun StepqTabBar(selected: Tab, onSelect: (Tab) -> Unit, onCamera: () -> Unit = { com.stepq.app.ui.selfie.StepSelfie.show() }) {
+fun StepqTabBar(selected: Tab, onSelect: (Tab) -> Unit, onCamera: () -> Unit = { Analytics.buttonTap("camera", "main"); com.stepq.app.ui.selfie.StepSelfie.show() }) {
     androidx.compose.foundation.layout.Box {
         Column {
             HorizontalDivider(color = StepqColors.Line)

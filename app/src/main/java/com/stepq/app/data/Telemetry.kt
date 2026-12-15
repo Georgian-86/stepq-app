@@ -30,6 +30,7 @@ object Telemetry {
         runCatching {
             com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().isCrashlyticsCollectionEnabled = on
         }
+        Analytics.setEnabled(on)
         if (on) runCatching { com.google.firebase.messaging.FirebaseMessaging.getInstance().isAutoInitEnabled = true }
     }
 }

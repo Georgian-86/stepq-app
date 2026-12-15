@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.stepq.app.data.Analytics
 import com.stepq.app.data.AuthRepository
 import com.stepq.app.data.NotConfiguredException
 import com.stepq.app.data.authErrorMessage
@@ -65,7 +66,10 @@ fun SignUpAccountScreen(
             val result = auth?.signUp(email, password) ?: Result.failure(NotConfiguredException())
             busy = false
             result
-                .onSuccess { signedIn -> if (!signedIn) onNeedsConfirmation(email.trim()) }
+                .onSuccess { signedIn ->
+                    Analytics.signUp("email")
+                    if (!signedIn) onNeedsConfirmation(email.trim())
+                }
                 .onFailure {
                     error = authErrorMessage(it, "Couldn\'t create your account. Try again in a minute.")
                 }

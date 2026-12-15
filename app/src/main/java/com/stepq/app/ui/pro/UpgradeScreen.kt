@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.stepq.app.data.Analytics
 import com.stepq.app.data.MyPlan
 import com.stepq.app.data.Payments
 import com.stepq.app.data.Price
@@ -281,15 +282,18 @@ fun rememberProCheckout(onBought: () -> Unit): ProCheckout? {
         if (busy) return@ProCheckout
         busy = true
         error = null
+        Analytics.upgradeCheckoutStarted(product)
         scope.launch {
             Payments.buy(activity, product)
                 .onSuccess {
                     busy = false
+                    Analytics.upgradeCompleted(product)
                     onBought()
                 }
                 .onFailure { e ->
                     busy = false
                     error = paymentErrorText(e)
+                    Analytics.checkoutFailed(product, e.message ?: "unknown")
                 }
         }
     }
@@ -302,6 +306,7 @@ fun rememberProCheckout(onBought: () -> Unit): ProCheckout? {
 @Composable
 fun ProPlanPicker(checkout: ProCheckout, onNight: Boolean) {
     var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Products.PRO_YEARLY) }
+    androidx.compose.runtime.LaunchedEffect(picked) { Analytics.upgradePlanSelected(picked) }
     val chosen = if (picked == Products.PRO_MONTHLY) checkout.monthly else checkout.yearly
     val muted = if (onNight) ProColors.OnNightMuted else StepqColors.Muted
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -513,8 +518,10 @@ fun UpgradeHost(profiles: com.stepq.app.data.ProfileRepository?) {
         if (UpgradePrompt.dueOnOpen(p)) UpgradePrompt.show()
     }
     if (!UpgradePrompt.showing) return
+    androidx.compose.runtime.LaunchedEffect(Unit) { Analytics.upgradeShown("auto") }
     var benefits by androidx.compose.runtime.remember { mutableStateOf(false) }
     val close = {
+        Analytics.upgradeDismissed()
         UpgradePrompt.showing = false
         benefits = false
     }
