@@ -141,11 +141,22 @@ class PlanRepository(private val client: SupabaseClient?) {
 
     fun myId(): String? = client?.auth?.currentUserOrNull()?.id
 
-    /** My plan; the Free defaults before the Nov 26 migration is applied. Null when signed out. */
+    /**
+     * My plan. Null when signed out. The Free defaults only when the server says so: no profile
+     * row yet, or app.my_plan() isn't there (before the Nov 26 migration).
+     *
+     * Any other failure (no network, a token being refreshed, a timeout) throws, so callers keep
+     * the plan they already have. It used to return the Free defaults, which showed paying Pro
+     * members as Free until the app happened to load the plan again.
+     */
     suspend fun myPlan(): MyPlan? {
         val c = client ?: return null
         if (myId() == null) return null
-        return runCatching { c.postgrest.rpc("my_plan").decodeAs<MyPlan?>() }.getOrNull() ?: MyPlan.FREE_DEFAULTS
+        return try {
+            c.postgrest.rpc("my_plan").decodeAs<MyPlan?>() ?: MyPlan.FREE_DEFAULTS
+        } catch (e: io.github.jan.supabase.postgrest.exception.PostgrestRestException) {
+            if (isMissingFunction(e.code)) MyPlan.FREE_DEFAULTS else throw e
+        }
     }
 
     suspend fun badges(ids: List<String>): List<PlanBadge> {
@@ -230,3 +241,31 @@ class PlanRepository(private val client: SupabaseClient?) {
         const val BUCKET = "avatars"
     }
 }
+
+/** PostgREST's "no such function" code: app.my_plan() isn't deployed yet. */
+internal fun isMissingFunction(code: String?): Boolean = code == "PGRST202"
+
+/**
+ * Runs [block], trying again after each of [waitsMs] when it throws. A failure if every try failed.
+ * Cancellation is never swallowed.
+ */
+suspend fun <T> retrying(waitsMs: List<Long>, block: suspend () -> T): Result<T> {
+    var last: Throwable? = null
+    for (i in 0..waitsMs.size) {
+        if (i > 0) kotlinx.coroutines.delay(waitsMs[i - 1])
+        try {
+            return Result.success(block())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            last = e
+        }
+    }
+    return Result.failure(last ?: IllegalStateException("No tries"))
+}
+
+/**
+ * The plan to show after a load: the new one, or, when loading failed, the one already shown.
+ * A failed load never turns a Pro member into Free.
+ */
+fun planAfterLoad(current: MyPlan?, loaded: Result<MyPlan?>): MyPlan? = loaded.getOrElse { current }

@@ -105,8 +105,16 @@ final class AppModel {
         if let me = try? await api.myProfile() { profile = me }
     }
 
+    /// Reloads my plan. If it can't be loaded (no network, a token being refreshed), the plan
+    /// already shown stays: a failed load never shows a Pro member as Free.
     func refreshPlan() async {
-        plan = try? await api.myPlan()
+        for wait in [0, 2, 6] as [UInt64] {
+            if wait > 0 { try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
+            if let loaded = try? await api.myPlan() {
+                plan = loaded
+                return
+            }
+        }
     }
 
     func open(_ url: URL) {

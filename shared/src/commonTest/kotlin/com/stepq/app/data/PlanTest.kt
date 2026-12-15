@@ -34,4 +34,23 @@ class PlanTest {
         assertEquals("community_posts", planLimitKey(IllegalStateException("boom\nplan_limit:community_posts")))
         assertNull(planLimitKey(IllegalStateException("other")))
     }
+
+    // A Pro member must never be shown as Free just because loading the plan failed.
+    @Test fun failedLoadKeepsThePlanShown() {
+        val pro = MyPlan(plan = "pro", isPro = true)
+        val shown = planAfterLoad(pro, Result.failure(RuntimeException("offline")))
+        assertTrue(shown!!.isPro)
+        assertNull(planAfterLoad(null, Result.failure(RuntimeException("offline"))))
+    }
+
+    @Test fun successfulLoadReplacesThePlan() {
+        val pro = MyPlan(plan = "pro", isPro = true)
+        assertEquals("free", planAfterLoad(pro, Result.success(MyPlan.FREE_DEFAULTS))!!.plan)
+    }
+
+    @Test fun onlyAMissingFunctionMeansFreeDefaults() {
+        assertTrue(isMissingFunction("PGRST202"))
+        assertFalse(isMissingFunction("PGRST301")) // expired token
+        assertFalse(isMissingFunction(null))
+    }
 }
