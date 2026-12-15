@@ -12,9 +12,14 @@ import java.time.ZoneId
  * previous one. Readings come from Home while it's open and from [StepReadingWorker] about
  * every 15 minutes in the background, so the gap between two readings is usually short.
  *
- * When a gap crosses midnight, its steps are shared between the days by how much of the gap
- * fell on each. Before this, everything walked after the last reading of the evening landed
- * on the next morning, so people saw thousands of steps they hadn't walked yet.
+ * Each day starts at 0 at midnight: steps from a gap between readings that crosses midnight
+ * stay on the day the gap started ([dayFor]), so yesterday's walking never shows up today.
+ * The phone's counter has no times, so steps walked after midnight but before the first
+ * reading of the day can't be told apart; they go to yesterday too. [MidnightReading] takes a
+ * reading late each evening so that gap is short: a gap that starts in the last half hour
+ * before midnight ([LATE_EVENING]) goes to the new day, since next to nothing is walked then.
+ * Before this, gaps were shared by time, and readings a day apart (the background reading
+ * held back by the phone's battery saver) put half of yesterday's steps on today.
  *
  * @property lastValue the counter at the previous reading, or null before the first one.
  * @property bootTimeMs when the phone booted, at the previous reading.
@@ -64,12 +69,11 @@ data class StepLedger(
             else -> lastAtMs
         }
         val delta = raw.coerceIn(0L, plausibleMax(from, nowMs))
-        val added = if (from == null) mapOf(today to delta) else split(delta, from, nowMs, zone)
+        val day = if (from == null) today else dayFor(from, nowMs, zone)
         var updated = days + (today.toString() to (days[today.toString()] ?: 0))
-        for ((day, steps) in added) {
-            if (steps <= 0) continue
+        if (delta > 0) {
             val key = day.toString()
-            updated = updated + (key to ((updated[key] ?: 0) + steps.toInt()))
+            updated = updated + (key to ((updated[key] ?: 0) + delta.toInt()))
         }
         val keepFrom = today.minusDays(KEEP_DAYS - 1).toString()
         return StepLedger(
@@ -114,33 +118,21 @@ data class StepLedger(
             return (MIN_ALLOWANCE + minutes * MAX_STEPS_PER_MINUTE).coerceAtMost(MAX_STEPS_PER_READING)
         }
 
+        /** A gap that starts this close to midnight counts on the new day. */
+        val LATE_EVENING: java.time.LocalTime = java.time.LocalTime.of(23, 30)
+
         /**
-         * Shares [steps] walked between [fromMs] and [toMs] between the days that gap covers,
-         * by how long it lasted on each. Whole steps; the total is exactly [steps].
+         * The day steps walked between [fromMs] and [toMs] count on: the day the gap started,
+         * so nothing from before midnight lands on the next day. Only a gap that starts in the
+         * late evening ([LATE_EVENING]) of the day before goes to the new day.
          */
-        fun split(steps: Long, fromMs: Long, toMs: Long, zone: ZoneId): Map<LocalDate, Long> {
-            val end = Instant.ofEpochMilli(toMs).atZone(zone)
-            if (toMs <= fromMs) return mapOf(end.toLocalDate() to steps)
+        fun dayFor(fromMs: Long, toMs: Long, zone: ZoneId): LocalDate {
+            val end = Instant.ofEpochMilli(toMs).atZone(zone).toLocalDate()
+            if (toMs <= fromMs) return end
             val start = Instant.ofEpochMilli(fromMs).atZone(zone)
-            if (start.toLocalDate() == end.toLocalDate() || steps == 0L) return mapOf(end.toLocalDate() to steps)
-            val total = (toMs - fromMs).toDouble()
-            val shares = linkedMapOf<LocalDate, Double>()
-            var day = start.toLocalDate()
-            while (!day.isAfter(end.toLocalDate())) {
-                val a = maxOf(day.atStartOfDay(zone).toInstant().toEpochMilli(), fromMs)
-                val b = minOf(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), toMs)
-                if (b > a) shares[day] = steps * (b - a) / total
-                day = day.plusDays(1)
-            }
-            // Round down, then hand the leftover steps to the days with the biggest remainders.
-            val whole = shares.mapValues { kotlin.math.floor(it.value).toLong() }.toMutableMap()
-            var left = steps - whole.values.sum()
-            for ((d, _) in shares.entries.sortedByDescending { it.value - kotlin.math.floor(it.value) }) {
-                if (left <= 0) break
-                whole[d] = whole.getValue(d) + 1
-                left--
-            }
-            return whole
+            if (start.toLocalDate() == end) return end
+            val lateEvening = start.toLocalDate().plusDays(1) == end && !start.toLocalTime().isBefore(LATE_EVENING)
+            return if (lateEvening) end else start.toLocalDate()
         }
     }
 }

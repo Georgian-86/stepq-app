@@ -115,6 +115,11 @@
             android:name=".ui.qrun.QRunReminderReceiver"
             android:exported="false" />
 
+        <!-- A phone step reading late each evening, so steps stay on the day they were walked. -->
+        <receiver
+            android:name=".health.MidnightReadingReceiver"
+            android:exported="false" />
+
         <!-- Nothing goes to Firebase before sign-up consent; Telemetry turns these on after sign-in. -->
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"

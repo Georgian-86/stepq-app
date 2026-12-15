@@ -19,6 +19,8 @@ import java.util.concurrent.TimeUnit
 class StepReadingWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         runCatching { readNow(applicationContext) }
+        // Brings the late-evening reading back after a reboot, which clears alarms.
+        MidnightReading.schedule(applicationContext)
         return Result.success()
     }
 
@@ -31,6 +33,7 @@ class StepReadingWorker(context: Context, params: WorkerParameters) : CoroutineW
                 WorkManager.getInstance(context)
                     .enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
             }
+            MidnightReading.schedule(context)
         }
 
         /** One reading for the account counting on this phone, when the phone is the source. */
