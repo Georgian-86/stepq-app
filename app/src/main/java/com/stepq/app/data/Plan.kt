@@ -45,16 +45,27 @@ object Pro {
 
     const val BUCKET = "avatars"
 
+    /** Waits between tries when my plan won't load: right away, then after 2 s and 6 s. */
+    private val RETRY_WAITS_MS = listOf(2_000L, 6_000L)
+
     fun myId(): String? = client?.auth?.currentUserOrNull()?.id
 
-    /** Reloads my plan. Falls back to the Free defaults before the migration is applied. */
+    /**
+     * Reloads my plan, trying a few times. If it still can't be loaded (no network, a token being
+     * refreshed), the plan already shown stays: a failed load never shows a Pro member as Free.
+     */
     suspend fun refresh(): MyPlan? {
-        val c = client ?: return null
-        if (myId() == null) {
+        client ?: return null
+        val me = myId()
+        if (me == null) {
             _plan.value = null
             return null
         }
-        val loaded = repo.myPlan() ?: MyPlan.FREE_DEFAULTS
+        val result = retrying(RETRY_WAITS_MS) { repo.myPlan() ?: MyPlan.FREE_DEFAULTS }
+        result.exceptionOrNull()?.let { android.util.Log.w("StepQ", "Couldn't load my plan; keeping the last one", it) }
+        // Signed out or switched accounts while loading: don't show this plan to the next person.
+        if (myId() != me) return _plan.value
+        val loaded = planAfterLoad(_plan.value, result) ?: return null
         _plan.value = loaded
         com.stepq.app.ui.theme.StepqColors.apply(loaded.activeTheme)
         myId()?.let { id ->

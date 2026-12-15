@@ -308,7 +308,9 @@ class StepqApi(private val supabaseUrl: String, anonKey: String) {
 
     // ------------------------------------------------------------------ StepQ Pro
 
-    suspend fun myPlan(): MyPlan? = plans.myPlan()
+    /** Throws when the plan can't be loaded, so the app keeps the plan it already shows. */
+    @Throws(Throwable::class)
+    suspend fun myPlan(): MyPlan? = call { runCatching { plans.myPlan() } }
 
     @Throws(Throwable::class)
     suspend fun history(days: Int): List<HistoryDay> = call { plans.history(days) }
