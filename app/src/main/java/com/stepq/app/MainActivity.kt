@@ -27,15 +27,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import com.stepq.app.ui.theme.StepqTheme
 import io.github.jan.supabase.auth.handleDeeplinks
 
-class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataListener {
-    // Razorpay's checkout reports back to the activity that opened it.
-    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: com.razorpay.PaymentData?) {
-        com.stepq.app.data.RazorpayCheckout.onSuccess(razorpayPaymentId, paymentData)
-    }
-
-    override fun onPaymentError(code: Int, response: String?, paymentData: com.razorpay.PaymentData?) {
-        com.stepq.app.data.RazorpayCheckout.onError(code, response)
-    }
+class MainActivity : ComponentActivity() {
 
     /**
      * Health Connect (and Android's permission manager) open the app with these actions to ask
@@ -62,7 +54,6 @@ class MainActivity : ComponentActivity(), com.razorpay.PaymentResultWithDataList
         handleAuthLink(intent)
         handlePushTap(intent)
         handleProfileLink(intent)
-        com.stepq.app.data.RazorpayCheckout.preload(this)
         val app = application as StepqApplication
         val lastCrash = CrashLog.read(this)
         setContent {

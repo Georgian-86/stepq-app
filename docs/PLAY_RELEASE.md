@@ -62,11 +62,9 @@ Processors (Supabase, Google Firebase) count as "service providers", not sharing
 - `ACCESS_COARSE_LOCATION`: foreground only, on the QRun tab.
 - `ACTIVITY_RECOGNITION`: the phone's step counter.
 
-## 4. Before you charge for Pro
-Pro is admin-granted today. Selling Pro inside the Android app must use **Google Play Billing**;
-an external payment link for a digital subscription gets the app rejected.
-
-Play builds therefore ship with in-app payments **off** (`IN_APP_PAYMENTS`, default `false`): Pro
-shows "ask for Pro", and the QRun hosting / streak restore sheets say buying opens soon. Razorpay
-stays in the code for the website and for later. Turn it on (`IN_APP_PAYMENTS=true` in
-`local.properties` or the build environment) only once Play Billing is in.
+## 4. Selling Pro in the app
+The Android app sells Pro, QRun hosting and streak restores through **Google Play Billing**
+(Razorpay is website-only). The buy buttons appear only once the products exist in Play Console
+and Play returns their prices, so a build uploaded before that step simply shows "buying opens
+soon". Setting it up once is in [PLAY_BILLING.md](PLAY_BILLING.md). `IN_APP_PAYMENTS=false`
+still hides every buy button if you ever need to.

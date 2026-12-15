@@ -994,6 +994,44 @@ select pg_temp.expect((select count(*) from app.home_banners) = 4, 'banners: mem
 select pg_temp.expect(not exists (select 1 from app.home_banners where id = 'b0000000-0000-4000-8000-000000000002'), 'banners: hidden banner is hidden from members');
 reset role;
 
+-- Google Play Billing: only the Edge Functions (service role) can record purchases.
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect_error($$select app.play_apply_subscription(auth.uid(), 'tok_x', 'pro_yearly', 'GPA.1', 'SUBSCRIPTION_STATE_ACTIVE', now() + interval '1 year', true, false)$$, 'play: member making themselves Pro');
+select pg_temp.expect_error($$select app.play_grant_purchase(auth.uid(), 'tok_x', 'streak_restore', 'GPA.1', 1, false)$$, 'play: member granting themselves a credit');
+select pg_temp.expect_error($$insert into app.play_purchases (purchase_token, user_id, product) values ('tok_x', auth.uid(), 'streak_restore')$$, 'play: member writing a purchase');
+select pg_temp.expect_error($$update app.profiles set pro_source = 'google_play' where id = auth.uid()$$, 'play: member setting pro_source');
+reset role;
+set role service_role;
+select pg_temp.expect(app.play_apply_subscription('00000000-0000-0000-0000-0000000000d1', 'tok_sub1', 'pro_monthly', 'GPA.1', 'SUBSCRIPTION_STATE_ACTIVE', now() + interval '1 month', true, true) = 'pro', 'play: active subscription makes the member Pro');
+select pg_temp.expect_error($$select app.play_apply_subscription('00000000-0000-0000-0000-0000000000d2', 'tok_sub1', 'pro_monthly', 'GPA.1', 'SUBSCRIPTION_STATE_ACTIVE', now() + interval '1 month', true, true)$$, 'play: one subscription, one StepQ account');
+-- A notification only knows the token: it finds the member itself.
+select pg_temp.expect(app.play_apply_subscription(null, 'tok_sub1', 'pro_monthly', 'GPA.1..0', 'SUBSCRIPTION_STATE_CANCELED', now() + interval '20 days', false, true) = 'pro', 'play: stopped renewing keeps Pro to the end');
+select pg_temp.expect(app.play_grant_purchase('00000000-0000-0000-0000-0000000000d1', 'tok_r1', 'streak_restore', 'GPA.2', 1, true) ->> 'streak_restore' is not null, 'play: one-time purchase granted');
+select app.play_grant_purchase('00000000-0000-0000-0000-0000000000d1', 'tok_r1', 'streak_restore', 'GPA.2', 1, true);
+select pg_temp.expect((select count(*) from app.play_purchases where purchase_token = 'tok_r1') = 1, 'play: the same purchase twice is recorded once');
+select pg_temp.expect_error($$select app.play_grant_purchase('00000000-0000-0000-0000-0000000000d2', 'tok_r1', 'streak_restore', 'GPA.2', 1, true)$$, 'play: a purchase can''t move to another account');
+select pg_temp.expect_error($$select app.play_grant_purchase('00000000-0000-0000-0000-0000000000d1', 'tok_p', 'pro_yearly', 'GPA.3', 1, true)$$, 'play: Pro isn''t a one-time purchase');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.expect((app.my_wallet() ->> 'pro_source') = 'google_play', 'play: Pro marked as from Google Play');
+select pg_temp.expect((app.my_wallet() -> 'play_subscription' ->> 'product') = 'pro_monthly', 'play: wallet shows the Play subscription');
+select pg_temp.expect((select count(*) from app.play_purchases) = 1, 'play: member reads their own purchases');
+select pg_temp.expect((app.my_wallet() -> 'credits' ->> 'streak_restore')::int >= 1, 'play: the paid restore is in the wallet');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.expect((select count(*) from app.play_subscriptions) = 0, 'play: others can''t read my subscription');
+select pg_temp.expect((select count(*) from app.play_purchases) = 0, 'play: others can''t read my purchases');
+reset role;
+set role service_role;
+select app.play_mark_purchase_refunded('tok_r1');
+select pg_temp.expect((select status from app.play_purchases where purchase_token = 'tok_r1') = 'refunded', 'play: refund marked');
+select pg_temp.expect(app.play_apply_subscription(null, 'tok_sub1', 'pro_monthly', null, 'SUBSCRIPTION_STATE_EXPIRED', now() - interval '1 minute', false, true) = 'free', 'play: expired subscription ends Pro');
+select pg_temp.expect(app.play_apply_subscription('00000000-0000-0000-0000-0000000000d1', 'tok_sub3', 'pro_yearly', 'GPA.9', 'SUBSCRIPTION_STATE_ACTIVE', now() + interval '1 year', true, true) = 'pro', 'play: yearly Pro');
+select pg_temp.expect(app.play_revoke_subscription('tok_sub3') = 'free', 'play: refunded subscription ends Pro now');
+select pg_temp.expect(app.play_apply_subscription(null, 'tok_sub3', 'pro_yearly', 'GPA.9', 'SUBSCRIPTION_STATE_ACTIVE', now() + interval '1 year', true, true) = 'free', 'play: a refunded subscription stays ended');
+select pg_temp.expect(app.play_apply_subscription(null, 'tok_sub2', 'pro_yearly', null, 'SUBSCRIPTION_STATE_ACTIVE', now() + interval '1 year', true, true) is null, 'play: unknown token with no member changes no plan');
+reset role;
+
 select set_config('request.jwt.claims', '', false);
 set role anon;
 select pg_temp.expect_error('select * from app.profiles', 'anon reading profiles');
@@ -1016,6 +1054,8 @@ select pg_temp.expect_error($$select app.record_consent('terms_privacy', 'x')$$,
 select pg_temp.expect_error($$select * from app.user_blocks$$, 'anon reading blocks');
 select pg_temp.expect_error($$select * from app.match_contacts(array['00'])$$, 'anon matching contacts after audit');
 select pg_temp.expect_error($$select * from app.store_subscriptions$$, 'anon reading subscriptions');
+select pg_temp.expect_error($$select * from app.play_subscriptions$$, 'anon reading Play subscriptions');
+select pg_temp.expect_error($$select * from app.play_purchases$$, 'anon reading Play purchases');
 select pg_temp.expect_error($$select app.text_is_allowed('x')$$, 'anon using the word filter');
 select pg_temp.expect_error($$select app.submit_support_request('help', 'hello there friends')$$, 'anon sending a help message');
 select pg_temp.expect_error($$select * from app.support_requests$$, 'anon reading help messages');

@@ -43,10 +43,10 @@ android {
         buildConfigField("boolean", "FIREBASE_ENABLED", hasFirebaseConfig.toString())
         // Google sign-in: the *Web* OAuth client ID from Google Cloud (public, not a secret).
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID")}\"")
-        // Buying inside the app (Pro, QRun hosting, streak restores). Off until the Android app
-        // takes payment through Google Play Billing: Play's payments policy doesn't allow an
-        // outside checkout for digital goods. Off: every buy button falls back to "ask for Pro".
-        buildConfigField("boolean", "IN_APP_PAYMENTS", config("IN_APP_PAYMENTS", "false").toBoolean().toString())
+        // Buying inside the app (Pro, QRun hosting, streak restores) through Google Play Billing.
+        // On by default; buy buttons still only show once the products exist in Play Console.
+        // Set IN_APP_PAYMENTS=false to hide them all ("ask for Pro" instead).
+        buildConfigField("boolean", "IN_APP_PAYMENTS", config("IN_APP_PAYMENTS", "true").toBoolean().toString())
     }
 
     signingConfigs {
@@ -110,9 +110,9 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
-    // Razorpay's checkout (StepQ Pro, QRun hosting, streak restores). Only the public key id
-    // reaches the app; orders are made and checked by the razorpay-checkout Edge Function.
-    implementation(libs.razorpay.checkout)
+    // Google Play Billing (StepQ Pro, QRun hosting, streak restores). Every purchase is checked
+    // with Google and granted by the play-verify Edge Function, never on the phone.
+    implementation(libs.billing.ktx)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

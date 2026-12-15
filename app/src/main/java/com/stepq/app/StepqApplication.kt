@@ -42,6 +42,7 @@ class StepqApplication : Application() {
         super.onCreate()
         com.stepq.app.debug.CrashLog.install(this)
         Supabase.init(this)
+        com.stepq.app.data.PlayBilling.init(this)
         com.stepq.app.data.Pro.photoCacheDir = java.io.File(cacheDir, "photos")
         com.stepq.app.data.PasswordRecovery.init(
             com.russhwolf.settings.SharedPreferencesSettings(getSharedPreferences("stepq_auth_flags", MODE_PRIVATE)),

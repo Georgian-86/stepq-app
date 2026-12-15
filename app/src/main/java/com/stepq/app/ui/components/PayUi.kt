@@ -46,11 +46,16 @@ data class PayRequest(
 )
 
 /**
- * Whether this build may take payment inside the app. Off in Play builds until Google Play
- * Billing is in: then Pro checkout falls back to "ask for Pro" and the one-time sheets say
- * payments open soon instead of offering a Pay button.
+ * Whether the app can take payment now: the build allows it and Google Play sells StepQ's
+ * products (they're set up in Play Console and Play is on this phone). When not, Pro checkout
+ * falls back to "ask for Pro" and the one-time sheets say buying opens soon.
  */
-val paymentsOpen: Boolean get() = com.stepq.app.BuildConfig.IN_APP_PAYMENTS
+val paymentsOpen: Boolean
+    get() = com.stepq.app.BuildConfig.IN_APP_PAYMENTS && com.stepq.app.data.PlayBilling.products.isNotEmpty()
+
+/** Whether [product] in particular can be bought now. */
+fun canBuy(product: String): Boolean =
+    com.stepq.app.BuildConfig.IN_APP_PAYMENTS && com.stepq.app.data.PlayBilling.sells(product)
 
 /** One place any screen can offer a one-time purchase. MainShell shows the sheet. */
 object PaySheets {
@@ -62,7 +67,7 @@ object PaySheets {
     }
 }
 
-/** The activity behind a Compose context: Razorpay's checkout opens over it. */
+/** The activity behind a Compose context: Google Play's purchase sheet opens over it. */
 fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
@@ -80,7 +85,7 @@ fun paymentErrorText(e: Throwable): String? = when (e) {
 }
 
 /**
- * The "pay ₹10 / ₹99" sheet. Opens Razorpay's checkout inside the app; once the server has
+ * The "pay ₹10 / ₹99" sheet. Opens Google Play's purchase sheet; once the server has
  * confirmed the payment, closes and runs the request's [PayRequest.onPaid].
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -129,7 +134,7 @@ fun PaySheet(
     error: String?,
     onPay: () -> Unit,
     onDismiss: () -> Unit,
-    open: Boolean = paymentsOpen,
+    open: Boolean = canBuy(request.product),
 ) {
     if (!open) {
         ClosedPaySheet(request, onDismiss)
@@ -155,7 +160,7 @@ fun PaySheet(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Paid securely with Razorpay: UPI, cards, net banking or wallets.",
+            "Paid securely with Google Play: UPI, cards and more.",
             style = StepqType.Small,
             color = StepqColors.Muted,
             textAlign = TextAlign.Center,
