@@ -34,17 +34,40 @@ class StepLedgerTest {
             .read(10_000, at(mon, 18))
             .read(16_000, at(mon, 23, 45)) // the background reading late in the evening
             .read(16_300, at(tue, 8, 30)) // a short walk to the metro
-        // The 300 overnight steps are shared by time: 15 minutes of the 8¾ hours were Monday.
-        val mondayShare = Math.round(300 * 15 / 525.0).toInt()
-        assertEquals(6_000 + mondayShare, l.days[mon.toString()])
-        assertEquals(300 - mondayShare, l.days[tue.toString()])
+        // The 300 steps since 23:45 are shared by usual walking: 15 minutes of late evening on
+        // Monday (0.25) against the night and early morning on Tuesday (7.4 + 3.0).
+        assertEquals(6_000 + 7, l.days[mon.toString()])
+        assertEquals(293, l.days[tue.toString()])
     }
 
-    @Test fun aGapOverMidnightIsSharedByTime() {
-        // 23:30 to 00:30: half the hour on each day.
+    @Test fun aShortGapOverMidnightLeansToTheEvening() {
+        // 23:30 to 00:30: people walk more at 23:30 than at 00:15.
         val l = StepLedger().read(1_000, at(mon, 23, 30)).read(1_600, at(tue, 0, 30))
-        assertEquals(300, l.days[mon.toString()])
-        assertEquals(300, l.days[tue.toString()])
+        assertEquals(462, l.days[mon.toString()])
+        assertEquals(138, l.days[tue.toString()])
+    }
+
+    /**
+     * The tester's report: readings a day apart (the background reading held back by the
+     * phone) put half of yesterday's steps on today when shared by plain time.
+     */
+    @Test fun aDayLongGapKeepsMostStepsOnTheDayBefore() {
+        val l = StepLedger().read(1_000, at(mon, 12)).read(9_000, at(tue, 12))
+        assertEquals(5_353, l.days[mon.toString()])
+        assertEquals(2_647, l.days[tue.toString()])
+    }
+
+    @Test fun overnightGapPutsLittleOnTheMorning() {
+        // Last reading 18:00, next 08:00: the evening is when those steps were most likely walked.
+        val split = StepLedger.split(5_000, at(mon, 18), at(tue, 8), zone)
+        assertEquals(true, split.getValue(mon) > 3_500)
+    }
+
+    @Test fun midnightReadingIsLateInTheEvening() {
+        val now = mon.atTime(9, 0).atZone(zone)
+        assertEquals(mon.atTime(23, 40).atZone(zone), com.stepq.app.health.MidnightReading.nextTime(now))
+        val after = mon.atTime(23, 41).atZone(zone)
+        assertEquals(tue.atTime(23, 40).atZone(zone), com.stepq.app.health.MidnightReading.nextTime(after))
     }
 
     @Test fun splitKeepsEveryStep() {

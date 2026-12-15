@@ -12,9 +12,13 @@ import java.time.ZoneId
  * previous one. Readings come from Home while it's open and from [StepReadingWorker] about
  * every 15 minutes in the background, so the gap between two readings is usually short.
  *
- * When a gap crosses midnight, its steps are shared between the days by how much of the gap
- * fell on each. Before this, everything walked after the last reading of the evening landed
- * on the next morning, so people saw thousands of steps they hadn't walked yet.
+ * When a gap crosses midnight, its steps are shared between the days by how much walking
+ * usually happens in the part of the gap on each day ([HOUR_WEIGHTS]): an hour of the night
+ * counts for far less than an hour of the afternoon. Sharing by plain time put half of a
+ * day's steps on the next day when the readings were a day apart (the background reading
+ * stopped by the phone's battery saver), and before any sharing everything walked after the
+ * last reading of the evening landed on the next morning. [MidnightReading] also takes a
+ * reading just before midnight, so most gaps don't cross it at all.
  *
  * @property lastValue the counter at the previous reading, or null before the first one.
  * @property bootTimeMs when the phone booted, at the previous reading.
@@ -115,23 +119,52 @@ data class StepLedger(
         }
 
         /**
+         * How much walking usually happens in each hour of the day, relative to the others:
+         * very little at night, most from the morning commute to the evening. Only the ratios
+         * matter. It decides which day a gap's steps go to when a gap crosses midnight.
+         */
+        val HOUR_WEIGHTS = doubleArrayOf(
+            0.3, 0.2, 0.1, 0.1, 0.2, 0.5, // 00-06
+            2.0, 4.0, 6.0, 6.0, 6.0, 6.0, // 06-12
+            7.0, 6.0, 6.0, 6.0, 6.0, 7.0, // 12-18
+            7.0, 6.0, 5.0, 4.0, 2.5, 1.0, // 18-24
+        )
+
+        /** How much walking [HOUR_WEIGHTS] expects between [fromMs] and [toMs], local time. */
+        fun usualWalking(fromMs: Long, toMs: Long, zone: ZoneId): Double {
+            var total = 0.0
+            var t = Instant.ofEpochMilli(fromMs).atZone(zone)
+            val end = Instant.ofEpochMilli(toMs)
+            while (t.toInstant().isBefore(end)) {
+                val next = t.truncatedTo(java.time.temporal.ChronoUnit.HOURS).plusHours(1)
+                val stop = if (next.toInstant().isBefore(end)) next.toInstant() else end
+                total += HOUR_WEIGHTS[t.hour] * (stop.toEpochMilli() - t.toInstant().toEpochMilli()) / 3_600_000.0
+                t = stop.atZone(zone)
+            }
+            return total
+        }
+
+        /**
          * Shares [steps] walked between [fromMs] and [toMs] between the days that gap covers,
-         * by how long it lasted on each. Whole steps; the total is exactly [steps].
+         * by how much walking usually happens in the part of the gap on each ([usualWalking]).
+         * Whole steps; the total is exactly [steps].
          */
         fun split(steps: Long, fromMs: Long, toMs: Long, zone: ZoneId): Map<LocalDate, Long> {
             val end = Instant.ofEpochMilli(toMs).atZone(zone)
             if (toMs <= fromMs) return mapOf(end.toLocalDate() to steps)
             val start = Instant.ofEpochMilli(fromMs).atZone(zone)
             if (start.toLocalDate() == end.toLocalDate() || steps == 0L) return mapOf(end.toLocalDate() to steps)
-            val total = (toMs - fromMs).toDouble()
-            val shares = linkedMapOf<LocalDate, Double>()
+            val parts = linkedMapOf<LocalDate, Double>()
             var day = start.toLocalDate()
             while (!day.isAfter(end.toLocalDate())) {
                 val a = maxOf(day.atStartOfDay(zone).toInstant().toEpochMilli(), fromMs)
                 val b = minOf(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), toMs)
-                if (b > a) shares[day] = steps * (b - a) / total
+                if (b > a) parts[day] = usualWalking(a, b, zone)
                 day = day.plusDays(1)
             }
+            val total = parts.values.sum()
+            if (total <= 0.0) return mapOf(end.toLocalDate() to steps)
+            val shares = parts.mapValues { steps * it.value / total }
             // Round down, then hand the leftover steps to the days with the biggest remainders.
             val whole = shares.mapValues { kotlin.math.floor(it.value).toLong() }.toMutableMap()
             var left = steps - whole.values.sum()
