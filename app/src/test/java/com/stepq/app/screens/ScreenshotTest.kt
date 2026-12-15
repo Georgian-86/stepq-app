@@ -659,6 +659,33 @@ class ScreenshotTest {
         stats = com.stepq.app.ui.profile.ProfileStats(bestDay = 11830, kmSoFar = 186, score = 48),
     )
 
+    /** A main tab with the 5-item bottom menu under it, as MainShell shows it (A12g). */
+    @Composable
+    private fun withTabBar(tab: com.stepq.app.ui.main.Tab, content: @Composable () -> Unit) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(com.stepq.app.ui.theme.StepqColors.White)) {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+            com.stepq.app.ui.main.StepqTabBar(tab, onSelect = {}, onCamera = {})
+        }
+    }
+
+    @Test fun tabBarHome() = snap("A12g-tabs-home") {
+        withTabBar(com.stepq.app.ui.main.Tab.Home) { HomeScreen(home(6240, PikoMood.Nudge), {}, {}, {}) }
+    }
+    @Test fun tabBarFriends() = snap("A12g-tabs-friends") {
+        withTabBar(com.stepq.app.ui.main.Tab.Friends) { friends(com.stepq.app.ui.friends.FriendsUiState(loading = false, data = friendsData)) }
+    }
+    @Test fun tabBarChallenges() = snap("A12g-tabs-challenges") {
+        withTabBar(com.stepq.app.ui.main.Tab.Challenges) {
+            com.stepq.app.ui.challenges.ChallengesScreen(
+                com.stepq.app.ui.challenges.ChallengesUiState(loading = false, data = challengesData),
+                monthly = false, onPeriod = {}, onRefresh = {}, onOpen = {}, today = LocalDate.of(2026, 11, 12),
+            )
+        }
+    }
+    @Test fun tabBarProfile() = snap("A12g-tabs-profile") {
+        withTabBar(com.stepq.app.ui.main.Tab.Profile) { com.stepq.app.ui.profile.ProfileScreen(profileState, "Phone step counter") {} }
+    }
+
     @Test fun a26Profile() = snap("A26-profile") {
         com.stepq.app.ui.profile.ProfileScreen(profileState, "Phone step counter") {}
     }
