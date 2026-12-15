@@ -28,52 +28,51 @@ class StepLedgerTest {
         assertEquals(2_000, l.days[mon.toString()])
     }
 
-    /** The reported bug: evening steps showed up the next morning, before any walking. */
+    /** The first reported bug: evening steps showed up the next morning, before any walking. */
     @Test fun eveningStepsStayOnTheEvening() {
         val l = StepLedger()
             .read(10_000, at(mon, 18))
-            .read(16_000, at(mon, 23, 45)) // the background reading late in the evening
+            .read(16_000, at(mon, 23, 45)) // the late-evening reading
             .read(16_300, at(tue, 8, 30)) // a short walk to the metro
-        // The 300 steps since 23:45 are shared by usual walking: 15 minutes of late evening on
-        // Monday (0.25) against the night and early morning on Tuesday (7.4 + 3.0).
-        assertEquals(6_000 + 7, l.days[mon.toString()])
-        assertEquals(293, l.days[tue.toString()])
-    }
-
-    @Test fun aShortGapOverMidnightLeansToTheEvening() {
-        // 23:30 to 00:30: people walk more at 23:30 than at 00:15.
-        val l = StepLedger().read(1_000, at(mon, 23, 30)).read(1_600, at(tue, 0, 30))
-        assertEquals(462, l.days[mon.toString()])
-        assertEquals(138, l.days[tue.toString()])
+        assertEquals(6_000, l.days[mon.toString()])
+        // After the late-evening reading, the gap is the new day's: the walk to the metro.
+        assertEquals(300, l.days[tue.toString()])
     }
 
     /**
      * The tester's report: readings a day apart (the background reading held back by the
-     * phone) put half of yesterday's steps on today when shared by plain time.
+     * phone) put half of yesterday's steps on today. Today starts at 0 at midnight.
      */
-    @Test fun aDayLongGapKeepsMostStepsOnTheDayBefore() {
+    @Test fun yesterdaysStepsNeverCountToday() {
         val l = StepLedger().read(1_000, at(mon, 12)).read(9_000, at(tue, 12))
-        assertEquals(5_353, l.days[mon.toString()])
-        assertEquals(2_647, l.days[tue.toString()])
+        assertEquals(8_000, l.days[mon.toString()])
+        assertEquals(0, l.days[tue.toString()])
     }
 
-    @Test fun overnightGapPutsLittleOnTheMorning() {
-        // Last reading 18:00, next 08:00: the evening is when those steps were most likely walked.
-        val split = StepLedger.split(5_000, at(mon, 18), at(tue, 8), zone)
-        assertEquals(true, split.getValue(mon) > 3_500)
+    @Test fun anOvernightGapStaysOnTheEvening() {
+        val l = StepLedger().read(1_000, at(mon, 18)).read(6_000, at(tue, 8))
+        assertEquals(5_000, l.days[mon.toString()])
+        assertEquals(0, l.days[tue.toString()])
+    }
+
+    @Test fun todayCountsFromItsFirstReading() {
+        val l = StepLedger().read(1_000, at(mon, 18)).read(6_000, at(tue, 8)).read(6_900, at(tue, 9))
+        assertEquals(900, l.days[tue.toString()])
+    }
+
+    @Test fun aGapFromTheLastHalfHourGoesToTheNewDay() {
+        assertEquals(tue, StepLedger.dayFor(at(mon, 23, 30), at(tue, 0, 30), zone))
+        assertEquals(mon, StepLedger.dayFor(at(mon, 23, 29), at(tue, 0, 30), zone))
+        // Days apart: still the day it started.
+        assertEquals(mon, StepLedger.dayFor(at(mon, 23, 45), at(tue.plusDays(1), 9), zone))
     }
 
     @Test fun midnightReadingIsLateInTheEvening() {
         val now = mon.atTime(9, 0).atZone(zone)
-        assertEquals(mon.atTime(23, 40).atZone(zone), com.stepq.app.health.MidnightReading.nextTime(now))
-        val after = mon.atTime(23, 41).atZone(zone)
-        assertEquals(tue.atTime(23, 40).atZone(zone), com.stepq.app.health.MidnightReading.nextTime(after))
-    }
-
-    @Test fun splitKeepsEveryStep() {
-        val split = StepLedger.split(1_001, at(mon, 20), at(tue, 9), zone)
-        assertEquals(1_001L, split.values.sum())
-        assertEquals(setOf(mon, tue), split.keys)
+        assertEquals(mon.atTime(23, 45).atZone(zone), com.stepq.app.health.MidnightReading.nextTime(now))
+        val after = mon.atTime(23, 46).atZone(zone)
+        assertEquals(tue.atTime(23, 45).atZone(zone), com.stepq.app.health.MidnightReading.nextTime(after))
+        assertEquals(false, com.stepq.app.health.MidnightReading.AT.isBefore(StepLedger.LATE_EVENING))
     }
 
     @Test fun rebootRestartsTheCounter() {

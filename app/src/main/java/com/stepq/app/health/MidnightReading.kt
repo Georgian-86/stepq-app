@@ -16,15 +16,18 @@ import java.time.ZonedDateTime
  * One phone step reading late each evening, so the day's steps are counted on that day before
  * midnight. The 15-minute background reading ([StepReadingWorker]) can stop for hours: overnight
  * the phone saves battery, and some phones hold back apps in the background. Then the next
- * reading came the next morning or later, and its steps had to be shared between the two days
- * ([StepLedger.split]), putting some of yesterday's walking on today.
+ * reading came the next morning or later, and all its steps stay on yesterday
+ * ([StepLedger.dayFor]), including any walked this morning before it.
  *
  * An inexact alarm allowed while the phone is idle: no exact-alarm permission is needed, and
  * Android may deliver it a little late, which still leaves a short gap over midnight.
  */
 object MidnightReading {
-    /** When the alarm is asked for, before midnight to leave Android room to deliver it. */
-    val AT: LocalTime = LocalTime.of(23, 40)
+    /**
+     * When the alarm is asked for: after [StepLedger.LATE_EVENING], so the gap that follows
+     * counts on the new day, and early enough for Android to deliver it around midnight.
+     */
+    val AT: LocalTime = LocalTime.of(23, 45)
 
     private const val ACTION = "com.stepq.app.MIDNIGHT_STEP_READING"
 
