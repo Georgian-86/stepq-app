@@ -159,6 +159,7 @@ private fun ProMember(plan: MyPlan, profile: Profile?, wallet: com.stepq.app.dat
         }
     }
     wallet?.subscription?.takeIf { wallet.proSource == "razorpay" }?.let { sub -> Subscription(sub, onMessage) }
+    wallet?.playSubscription?.takeIf { wallet.proSource == "google_play" }?.let { sub -> PlaySubscriptionRows(sub) }
     Section("This month")
     Meters(plan)
     Section("Make it yours")
@@ -235,6 +236,20 @@ private fun FreeMember(plan: MyPlan, onWaitlist: Boolean, onJoinWaitlist: () -> 
     }
     Spacer(Modifier.height(8.dp))
     Line("Insights", "Last ${historyLabel(plan.limit(MyPlan.F.ANALYSIS_DAYS))}", onClick = onInsights)
+}
+
+/** Pro bought on Google Play: when it renews (or ends). It's changed or cancelled in the Play Store. */
+@Composable
+private fun PlaySubscriptionRows(sub: com.stepq.app.data.PlaySubscription) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val date = sub.expiresAt?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
+        ?.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
+    val period = if (sub.product == com.stepq.app.data.Products.PRO_YEARLY) "Yearly" else "Monthly"
+    Section("Your plan")
+    Line(period, if (date == null) "Active" else if (sub.renews) "Renews $date" else "Ends $date", valueColor = StepqColors.Deep) {}
+    Line("Change or cancel", "In the Play Store") {
+        runCatching { uri.openUri("https://play.google.com/store/account/subscriptions?sku=${sub.product}&package=in.stepq.app") }
+    }
 }
 
 /** Pro bought with Razorpay: when it renews (or ends), and a way to stop it renewing. */

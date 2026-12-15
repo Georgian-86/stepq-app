@@ -120,7 +120,7 @@ fun upgradePerks(plan: MyPlan): List<Perk> {
  * The full-screen "Upgrade to StepQ Pro" page: a crown, one line, the monthly and yearly prices
  * and the button. The perks live on [ProBenefitsScreen] ("Explore Pro benefits"). It pops up for
  * Free members (see [UpgradeHost]) and opens from every limit sheet. With [checkout] the button
- * opens Razorpay's checkout; without it (payments not set up yet) it asks StepQ for Pro.
+ * opens Google Play's purchase sheet; without it (payments not set up yet) it asks StepQ for Pro.
  */
 @Composable
 fun UpgradeScreen(
@@ -262,7 +262,7 @@ data class ProCheckout(
 )
 
 /**
- * Pro checkout for the screens: the prices from the server and Razorpay's checkout on tap. Null
+ * Pro checkout for the screens: Google Play's prices and its purchase sheet on tap. Null
  * until the price list has loaded (or before payments are set up), so screens fall back to
  * "ask for Pro".
  */
@@ -274,7 +274,7 @@ fun rememberProCheckout(onBought: () -> Unit): ProCheckout? {
     var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
     var error by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (Payments.wallet.value == null) Payments.refresh() }
-    if (!com.stepq.app.ui.components.paymentsOpen) return null
+    if (!com.stepq.app.ui.components.canBuy(Products.PRO_MONTHLY) || !com.stepq.app.ui.components.canBuy(Products.PRO_YEARLY)) return null
     val w = wallet ?: return null
     return ProCheckout(w.price(Products.PRO_MONTHLY), w.price(Products.PRO_YEARLY), busy, error) { product ->
         val activity = context.findActivity() ?: return@ProCheckout
@@ -335,7 +335,7 @@ fun ProPlanPicker(checkout: ProCheckout, onNight: Boolean) {
             Text(it, style = StepqType.Small, color = if (onNight) ProColors.Gold1 else StepqColors.TomatoText, textAlign = TextAlign.Center)
         }
         Text(
-            "Renews automatically. Stop it any time in Profile › StepQ Pro. Paid securely with Razorpay.",
+            "Renews automatically. Cancel any time in the Play Store › Payments & subscriptions. Paid securely with Google Play.",
             style = StepqType.Small,
             color = muted,
             textAlign = TextAlign.Center,

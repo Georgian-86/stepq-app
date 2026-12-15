@@ -84,6 +84,18 @@ data class ProSubscription(
     val renews get() = !cancelAtPeriodEnd && status in setOf("active", "authenticated", "pending")
 }
 
+/** Pro bought on Google Play. It's managed in the Play Store, so the app only shows it. */
+@Serializable
+data class PlaySubscription(
+    val product: String,
+    val state: String,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("auto_renew") val autoRenew: Boolean? = null,
+) {
+    /** Renews by itself at [expiresAt]. */
+    val renews get() = autoRenew == true && state == "SUBSCRIPTION_STATE_ACTIVE"
+}
+
 /** app.my_wallet(): prices, what I've paid for and not used, and my Pro subscription. */
 @Serializable
 data class Wallet(
@@ -96,6 +108,7 @@ data class Wallet(
     @SerialName("can_host") val canHost: Boolean = false,
     @SerialName("pro_source") val proSource: String? = null,
     val subscription: ProSubscription? = null,
+    @SerialName("play_subscription") val playSubscription: PlaySubscription? = null,
 ) {
     fun price(product: String): Price = prices.firstOrNull { it.product == product }
         ?: Products.DEFAULT_PRICES.first { it.product == product }
@@ -161,6 +174,18 @@ class PaymentsRepository(private val client: SupabaseClient?) {
             }),
         )
 
+    /**
+     * Sends a Google Play purchase to the play-verify function, which checks it with Google and
+     * grants it (Pro, or a credit). Throws [PaymentException] with [PaymentException.pending] when
+     * Google couldn't be asked yet: keep the purchase and send it again later.
+     */
+    suspend fun verifyPlay(product: String, purchaseToken: String) {
+        call("play-verify", buildJsonObject {
+            put("product", product)
+            put("purchaseToken", purchaseToken)
+        })
+    }
+
     /** Sends checkout's signed result to the server, which checks it with Razorpay and grants it. */
     suspend fun verify(result: CheckoutSuccess) {
         call(buildJsonObject {
@@ -193,11 +218,13 @@ class PaymentsRepository(private val client: SupabaseClient?) {
         }
     }
 
-    private suspend fun call(body: JsonObject): JsonObject {
+    private suspend fun call(body: JsonObject): JsonObject = call("razorpay-checkout", body)
+
+    private suspend fun call(function: String, body: JsonObject): JsonObject {
         val c = client ?: throw NotConfiguredException()
         val token = c.auth.currentSessionOrNull()?.accessToken ?: throw PaymentException("Log in again first.")
         val response = try {
-            http.post("${c.supabaseHttpUrl}/functions/v1/razorpay-checkout") {
+            http.post("${c.supabaseHttpUrl}/functions/v1/$function") {
                 header("Authorization", "Bearer $token")
                 header("apikey", c.supabaseKey)
                 contentType(ContentType.Application.Json)
@@ -211,7 +238,7 @@ class PaymentsRepository(private val client: SupabaseClient?) {
         val status = response.status.value
         if (status == 202 || status !in 200..299) {
             val message = parsed?.get("error")?.jsonPrimitive?.content
-                ?: gatewayMessage(status, parsed).also { logWarn("StepqPay", "razorpay-checkout answered $status: ${text.take(300)}") }
+                ?: gatewayMessage(status, parsed).also { logWarn("StepqPay", "$function answered $status: ${text.take(300)}") }
             throw PaymentException(message, pending = status == 202)
         }
         return parsed ?: throw PaymentException("Payments aren't working right now. Try again in a minute.")

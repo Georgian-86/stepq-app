@@ -25,14 +25,14 @@ roborazzi = "1.77.0"
 robolectric = "4.17"
 work = "2.10.5"
 lottie = "6.7.1"
-razorpay = "1.6.41"
+billing = "9.2.1"
 camerax = "1.7.0"
 
 [libraries]
 camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
-razorpay-checkout = { module = "com.razorpay:checkout", version.ref = "razorpay" }
+billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
 lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottie" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

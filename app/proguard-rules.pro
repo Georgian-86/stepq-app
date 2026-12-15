@@ -21,17 +21,6 @@
   *;
 }
 
-# Razorpay checkout (its own rules, from Razorpay's Android integration guide).
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
--keepattributes JavascriptInterface
--dontwarn com.razorpay.**
--keep class com.razorpay.** { *; }
--optimizations !method/inlining/*
--keepclasseswithmembers class * {
-    public void onPayment*(...);
-}
 
 # WorkManager (step readings, water inbox) opens its Room database by reflection on
 # WorkDatabase_Impl's no-arg constructor. R8 removed that constructor in the Play build, so
