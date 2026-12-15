@@ -35,6 +35,7 @@ import com.stepq.app.ui.onboarding.GoalScreen
 import com.stepq.app.ui.onboarding.NameScreen
 import com.stepq.app.ui.onboarding.OnboardingViewModel
 import com.stepq.app.ui.onboarding.SignUpAccountScreen
+import com.stepq.app.data.Analytics
 import com.stepq.app.ui.theme.StepqColors
 import kotlinx.coroutines.launch
 
@@ -190,6 +191,13 @@ fun StepqNavHost(
         return
     }
 
+    // Track screen views as the user navigates.
+    LaunchedEffect(nav) {
+        nav.addOnDestinationChangedListener { _, destination, _ ->
+            destination.route?.let { Analytics.screenView(it.substringBefore("/").substringBefore("{")) }
+        }
+    }
+
     val motion = com.stepq.app.ui.components.LocalMotionEnabled.current
     // Logging in or signing up: the green from the button grows to fill the screen, then
     // opens onto Home (or the first onboarding step), as in the reference reel.
@@ -247,17 +255,25 @@ fun StepqNavHost(
         // A06–A09 back out to the previous step; from A06, back signs out of the new account.
         composable(Routes.NAME) {
             NameScreen(onboarding, profiles, onBack = { scope.launch { auth.logOut() } }) {
+                Analytics.onboardingStep("name")
                 nav.navigate(Routes.ABOUT)
             }
         }
         composable(Routes.ABOUT) {
-            AboutYouScreen(onboarding, onBack = { nav.popBackStack() }) { nav.navigate(Routes.AVATAR) }
+            AboutYouScreen(onboarding, onBack = { nav.popBackStack() }) {
+                Analytics.onboardingStep("about")
+                nav.navigate(Routes.AVATAR)
+            }
         }
         composable(Routes.AVATAR) {
-            AvatarScreen(onboarding, onBack = { nav.popBackStack() }) { nav.navigate(Routes.GOAL) }
+            AvatarScreen(onboarding, onBack = { nav.popBackStack() }) {
+                Analytics.onboardingStep("avatar")
+                nav.navigate(Routes.GOAL)
+            }
         }
         composable(Routes.GOAL) {
             GoalScreen(onboarding, profiles, onBack = { nav.popBackStack() }) {
+                Analytics.onboardingStep("goal")
                 // The profile exists now, so there's no going back into A06–A09. Under-18s
                 // first need a parent's consent.
                 val next = if (com.stepq.app.data.isMinor(onboarding.birthdate?.let { kotlinx.datetime.LocalDate(it.year, it.monthValue, it.dayOfMonth) })) Routes.PARENT else Routes.CONNECT
@@ -265,10 +281,14 @@ fun StepqNavHost(
             }
         }
         composable(Routes.CONNECT) {
-            ConnectStepsScreen(onBack = null) { nav.navigate(Routes.ALL_SET) { popUpTo(0) { inclusive = true } } }
+            ConnectStepsScreen(onBack = null) {
+                Analytics.onboardingStep("connect")
+                nav.navigate(Routes.ALL_SET) { popUpTo(0) { inclusive = true } }
+            }
         }
         composable(Routes.ALL_SET) {
             AllSetScreen(onboarding.firstName, onboarding.dailyGoal) {
+                Analytics.onboardingStep("all_set")
                 nav.navigate(Routes.MAIN) { popUpTo(0) { inclusive = true } }
             }
         }

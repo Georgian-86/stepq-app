@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.stepq.app.data.Analytics
 import com.stepq.app.data.AuthRepository
 import com.stepq.app.data.NotConfiguredException
 import com.stepq.app.data.authErrorMessage
@@ -73,7 +74,7 @@ fun LoginScreen(
         scope.launch {
             val result = auth?.logIn(email, password) ?: Result.failure(NotConfiguredException())
             busy = false
-            // On success the auth state flips to SignedIn and navigation moves on by itself.
+            result.onSuccess { Analytics.login("email") }
             result.onFailure {
                 error = authErrorMessage(it, "Couldn't log you in. Try again in a minute.")
             }

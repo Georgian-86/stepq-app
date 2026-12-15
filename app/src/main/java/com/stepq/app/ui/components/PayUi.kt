@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.stepq.app.data.Analytics
 import com.stepq.app.data.CheckoutCancelled
 import com.stepq.app.data.Payments
 import com.stepq.app.data.PaymentException
@@ -88,6 +89,9 @@ fun paymentErrorText(e: Throwable): String? = when (e) {
 fun PaySheetHost() {
     val request = PaySheets.showing ?: return
     val wallet by Payments.wallet.collectAsState()
+    val w = wallet ?: Wallet()
+    val price = w.price(request.product)
+    androidx.compose.runtime.LaunchedEffect(request) { Analytics.checkoutShown(request.product, price.text) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(request) { mutableStateOf(false) }
@@ -96,23 +100,26 @@ fun PaySheetHost() {
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = close, containerColor = StepqColors.White) {
         PaySheet(
             request = request,
-            wallet = wallet ?: Wallet(),
+            wallet = w,
             busy = busy,
             error = error,
             onPay = {
                 val activity = context.findActivity() ?: return@PaySheet
                 busy = true
                 error = null
+                Analytics.checkoutStarted(request.product)
                 scope.launch {
                     Payments.buy(activity, request.product)
                         .onSuccess {
                             busy = false
+                            Analytics.checkoutCompleted(request.product)
                             PaySheets.showing = null
                             request.onPaid()
                         }
                         .onFailure { e ->
                             busy = false
                             error = paymentErrorText(e)
+                            Analytics.checkoutFailed(request.product, e.message ?: "unknown")
                         }
                 }
             },

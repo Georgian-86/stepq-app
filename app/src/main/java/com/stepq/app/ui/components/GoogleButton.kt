@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.stepq.app.data.Analytics
 import com.stepq.app.data.AuthRepository
 import com.stepq.app.data.GoogleSignIn
 import com.stepq.app.data.GoogleSignInCancelled
@@ -38,12 +39,10 @@ fun GoogleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifi
                 (auth ?: throw NotConfiguredException()).logInWithGoogle(token.idToken, token.rawNonce).getOrThrow()
             }
             busy = false
+            result.onSuccess { Analytics.login("google") }
             result.onFailure {
                 onError(
                     when (it) {
-                        // A real "back" press stays silent. A set-up mismatch also arrives as a
-                        // cancellation, but with Google's reason (e.g. "[16] Account reauth
-                        // failed"), so show that reason in every build, including Play's.
                         is GoogleSignInCancelled -> it.detail
                             ?.takeUnless { d -> d.contains("cancel", ignoreCase = true) }
                             ?.let { d -> "Google didn't finish signing you in. Try again, or use your email.\n($d)" }
@@ -80,6 +79,7 @@ fun AppleSignInButton(auth: AuthRepository?, onError: (String?) -> Unit, modifie
         scope.launch {
             val result = (auth ?: return@launch run { busy = false; onError("Sign-in isn't set up in this build.") }).logInWithApple()
             busy = false
+            result.onSuccess { Analytics.login("apple") }
             result.onFailure { onError(authErrorMessage(it, "Couldn't open Apple sign-in. Try Google or your email.")) }
         }
     }, style = StepqButtonStyle.Dark, loading = busy, modifier = modifier)
